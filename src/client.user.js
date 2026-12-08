@@ -46,7 +46,7 @@
     applyMode: value => {
       if (!['native','websocket','relay'].includes(value)) return;
       try { localStorage.setItem(key, value); location.reload(); }
-      catch { update('無法儲存模式，請檢查瀏覽器儲存權限'); }
+      catch (error) { console.error('[BC Relay Test] 無法儲存模式', error); update('無法儲存模式，請檢查瀏覽器儲存權限'); }
     },
   });
   const wrapped = new WeakMap();
@@ -93,7 +93,7 @@
     if (descriptor && !descriptor.configurable) throw new Error('io cannot be intercepted');
     let factory = wrap(window.io);
     Object.defineProperty(window, 'io', {configurable:true,enumerable:true,get:()=>factory,set:value=>{factory=wrap(value);}});
-  } catch { update('未能攔截 io；此輪不能視為中繼測試，請停用其他連線插件後重載。'); }
+  } catch (error) { console.error('[BC Relay Test] io hook failed', error); update('未能攔截 io；此輪不能視為中繼測試，請停用其他連線插件後重載。'); }
   // The synchronous socket hook above must not wait for a remote download.
   function loadUI() {
     if (loggedIn || window.Player?.MemberNumber != null) return;

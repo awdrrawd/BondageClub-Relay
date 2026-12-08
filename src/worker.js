@@ -31,7 +31,11 @@ export default {
     try {
       const response = await fetch(target, {headers:{Upgrade:'websocket',Origin:origin},redirect:'manual'});
       if (response.status === 101 && response.webSocket) return response;
+      console.warn('[relay] upstream handshake failed', url.pathname, response.status);
       await response.body?.cancel(); return new Response('Upstream handshake failed', {status:502});
-    } catch { return new Response('Upstream unreachable', {status:502}); }
+    } catch (error) {
+      console.error('[relay] upstream unreachable', url.pathname, error?.name, error?.message);
+      return new Response('Upstream unreachable', {status:502});
+    }
   },
 };

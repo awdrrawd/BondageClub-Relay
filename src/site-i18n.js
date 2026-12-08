@@ -16,7 +16,7 @@ const strings = {
     gamePage:'遊戲頁', localAsset:'本機素材', pending:'待檢查', checking:'檢查中', reachable:'可達', unconfirmed:'未確認', ready:'檢查通過', missing:'頁面不存在', checkDetails:'檢查細節',
     notGame:'未辨識為遊戲頁', timeout:'檢查逾時', redirectUnknown:'導向未確認', unsupported:'此網域未啟用檢查', network:'無法確認連線', assetUnknown:'可能是網路、阻擋或逾時。', redirected:'已追蹤官方導向', serverAt:'站方檢查', localAt:'本機檢查', originalURL:'檢查起點',
     tooMany:'最多可儲存 12 個自訂入口。', invalidURL:'請填 HTTPS 遊戲網址，例如 https://www.bondage-asia.com/club/{version}/。', invalidVersion:'版本格式例如 R132 或 R133Beta1。',
-    saved:'已儲存於此瀏覽器。', saveFailed:'已套用，但瀏覽器無法儲存設定。', resetDone:'已恢復站方預設。', resetFailed:'已恢復預設，但無法儲存。'
+    saved:'已儲存於此瀏覽器。', saveFailed:'已套用，但瀏覽器無法儲存設定。', resetDone:'已恢復站方預設。', resetFailed:'已恢復預設，但無法儲存。', unexpectedError:'發生未預期的錯誤，請重新整理後再試。'
   },
   en: {
     liteTitle:'Just here to chat? Try BC Lite.', liteDescription:'An unofficial text client for finding and joining rooms, chatting, whispers and friends. It does not load character rendering or the full game engine, and does not provide the wardrobe or full plugin support.', liteDetails:'How is Lite different from Relay?', liteDifference:'Relay changes the connection route inside the official game. Lite is a separate text interface and needs no Relay loader. Login and game traffic pass through the Lite deployment’s relay. Chat history is saved locally by default; logging out does not delete saved history.', liteSource:'Lite source and documentation ↗', liteOpen:'Open BC Lite',
@@ -35,7 +35,7 @@ const strings = {
     gamePage:'Game page', localAsset:'Local asset', pending:'Not checked', checking:'Checking', reachable:'Reachable', unconfirmed:'Unconfirmed', ready:'Checks passed', missing:'Page missing', checkDetails:'Check details',
     notGame:'Game page not identified', timeout:'Timed out', redirectUnknown:'Redirect unconfirmed', unsupported:'Checks not enabled for this host', network:'Connection unconfirmed', assetUnknown:'Network, blocking or timeout may be responsible.', redirected:'Official redirect followed', serverAt:'Server check', localAt:'Local check', originalURL:'Starting URL',
     tooMany:'Save up to 12 custom entries.', invalidURL:'Enter an HTTPS game URL, e.g. https://www.bondage-asia.com/club/{version}/.', invalidVersion:'Use a version such as R132 or R133Beta1.',
-    saved:'Saved in this browser.', saveFailed:'Applied, but browser storage is unavailable.', resetDone:'Site defaults restored.', resetFailed:'Defaults restored; storage unavailable.'
+    saved:'Saved in this browser.', saveFailed:'Applied, but browser storage is unavailable.', resetDone:'Site defaults restored.', resetFailed:'Defaults restored; storage unavailable.', unexpectedError:'Unexpected error. Reload the page and try again.'
   }
 };
 let language = /^(zh|tw)/i.test(navigator.language) ? 'zh' : 'en';

@@ -165,7 +165,8 @@ async function loadGameLinks() {
     else if (data.mode !== 'official' && backup && (!recent(data) || Date.parse(backup.updatedAt) > Date.parse(data.updatedAt))) {
       directory = {...backup, mode:'browser'};
     }
-  } catch {
+  } catch (error) {
+    console.warn('[Relay] game link directory load failed', error);
     const backup = recentBackup();
     directory = backup ? {...backup, mode:'browser'} : {links:[], mode:'unavailable'};
   } finally { retry.disabled = false; loading = false; }
@@ -217,7 +218,10 @@ async function checkCard(card, generation, signal) {
       if (!response.ok) throw new Error('Probe unavailable');
       const result = await response.json();
       return result && typeof result === 'object' ? result : {state:'unknown',reason:'network'};
-    } catch { return {state:'unknown', reason:'network'}; }
+    } catch (error) {
+      if (!signal.aborted) console.warn('[Relay] link probe failed', error);
+      return {state:'unknown', reason:'network'};
+    }
   })();
   if (generation !== run || signal.aborted) return;
   card.finalUrl = data.state === 'available' && canProbe(data.finalUrl) ? data.finalUrl : card.entry.url;
@@ -264,7 +268,12 @@ form.addEventListener('submit', event => {
     const persisted = writeSaved(settingsKey, {entries:input.value, version});
     showFeedback(persisted ? 'saved' : 'saveFailed');
     render();
-  } catch (error) { showFeedback(error.message); }
+  } catch (error) {
+    // error.message is an i18n key only for our own validation errors; anything else is a real bug.
+    const known = ['tooMany', 'invalidURL', 'invalidVersion'].includes(error?.message);
+    if (!known) console.error('[Relay] unexpected error while saving entries', error);
+    showFeedback(known ? error.message : 'unexpectedError');
+  }
 });
 document.getElementById('game-settings-reset').addEventListener('click', () => {
   custom = []; manualVersion = '';
