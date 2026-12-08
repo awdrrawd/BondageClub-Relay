@@ -54,10 +54,10 @@ export async function parseGameLinks(response, Rewriter = globalThis.HTMLRewrite
 }
 
 async function cacheMatch(cache, key) {
-  try { return await cache?.match(key); } catch { return null; }
+  try { return await cache?.match(key); } catch (error) { console.warn('[game-links] cache read failed', error?.name, error?.message); return null; }
 }
 async function cachePut(cache, key, response) {
-  try { await cache?.put(key, response); } catch { /* Optional best-effort cache. */ }
+  try { await cache?.put(key, response); } catch (error) { console.warn('[game-links] cache write failed', error?.name, error?.message); /* Optional best-effort cache. */ }
 }
 function json(data, ttl = 0) {
   return Response.json(data, {headers: {'Cache-Control': ttl ? `public, max-age=${ttl}` : 'no-store'}});
@@ -81,13 +81,14 @@ export async function gameLinks(request, {fetcher = fetch, cache = globalThis.ca
     const response = json(data, 300);
     await cachePut(cache, key, response.clone());
     return response;
-  } catch {
+  } catch (error) {
+    console.warn('[game-links] directory refresh failed; using fallback', error?.name, error?.message);
     const backup = await cacheMatch(cache, backupKey);
     if (backup) {
       try {
         const data = await backup.json();
         if (Date.now() - Date.parse(data.updatedAt) < LAST_GOOD_MS) return json({...data, mode:'stale'});
-      } catch { /* Invalid backup falls through to configuration. */ }
+      } catch (error) { console.warn('[game-links] invalid last-good backup', error?.name, error?.message); /* Falls through to configuration. */ }
     }
     const links = resolveEntries(fallbackEntries, fallbackVersion).filter(link => link.url);
     return json({source:GAME_DIRECTORY, mode:links.length ? 'configured' : 'unavailable', links, version:detectedVersion(links), updatedAt:null});
@@ -169,7 +170,10 @@ export async function gameLinkStatus(request, {fetcher = fetch, cache = globalTh
       }
       break;
     }
-  } catch { result = {state:'unknown', reason:signal.aborted ? 'timeout' : 'network'}; }
+  } catch (error) {
+    if (!signal.aborted) console.warn('[game-link-status] probe failed', url, error?.name, error?.message);
+    result = {state:'unknown', reason:signal.aborted ? 'timeout' : 'network'};
+  }
   const response = json({...result, redirects, checkedAt:new Date().toISOString(), durationMs:Date.now() - started}, 60);
   await cachePut(cache, new Request(key), response.clone());
   return response;
