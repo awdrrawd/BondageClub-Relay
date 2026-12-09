@@ -1,3 +1,4 @@
+import {logIssue} from './_log.js';
 import {GAME_DIRECTORY, fallbackEntries, fallbackVersion, LAST_GOOD_MS, gameVersion, detectedVersion, resolveEntries, canProbe} from './game-config.js';
 export {GAME_DIRECTORY} from './game-config.js';
 
@@ -11,6 +12,23 @@ export function navigationURL(href, onclick) {
   } catch { return null; }
 }
 
+// Failures carry an explicit reason so callers never guess from error messages.
+// network / timeout / too_large / parse / no_links / http / not_html are expected upstream conditions; anything else is internal (our bug).
+class ProbeError extends Error {
+  constructor(reason, message, options) { super(message, options); this.name = 'ProbeError'; this.reason = reason; }
+}
+const isTimeout = error => error?.name === 'TimeoutError';
+const classify = error => error instanceof ProbeError ? error.reason : isTimeout(error) ? 'timeout' : 'internal';
+// Only the transport call is treated as a network failure; the same exception from our own code stays 'internal'.
+async function upstreamFetch(fetcher, url, init) {
+  try { return await fetcher(url, init); }
+  catch (error) { throw isTimeout(error) ? error : new ProbeError('network', 'Request failed', {cause: error}); }
+}
+async function rewrite(rewriter, text) {
+  try { await rewriter.transform(new Response(text)).arrayBuffer(); }
+  catch (error) { throw isTimeout(error) ? error : new ProbeError('parse', 'HTML parse failed', {cause: error}); }
+}
+
 async function boundedText(response) {
   const reader = response.body?.getReader();
   if (!reader) return '';
@@ -18,10 +36,13 @@ async function boundedText(response) {
   let size = 0;
   try {
     while (true) {
-      const {done, value} = await reader.read();
+      let chunk;
+      try { chunk = await reader.read(); }
+      catch (error) { throw isTimeout(error) ? error : new ProbeError('network', 'Body read failed', {cause: error}); }
+      const {done, value} = chunk;
       if (done) break;
       size += value.length;
-      if (size > 512 * 1024) throw new Error('Page too large');
+      if (size > 512 * 1024) throw new ProbeError('too_large', 'Page too large');
       chunks.push(value);
     }
     return await new Blob(chunks).text();
@@ -48,16 +69,16 @@ export async function parseGameLinks(response, Rewriter = globalThis.HTMLRewrite
     },
     text(chunk) { if (active.length) active.at(-1).name += chunk.text; },
   }).on('br', {element() { if (active.length) active.at(-1).name += ' '; }});
-  await rewriter.transform(new Response(await boundedText(response))).arrayBuffer();
-  if (!links.length) throw new Error('No game links found');
+  await rewrite(rewriter, await boundedText(response));
+  if (!links.length) throw new ProbeError('no_links', 'No game links found');
   return links;
 }
 
 async function cacheMatch(cache, key) {
-  try { return await cache?.match(key); } catch (error) { console.warn('[game-links] cache read failed', error?.name, error?.message); return null; }
+  try { return await cache?.match(key); } catch (error) { logIssue('warn', 'game-links', 'cache read failed', error); return null; }
 }
 async function cachePut(cache, key, response) {
-  try { await cache?.put(key, response); } catch (error) { console.warn('[game-links] cache write failed', error?.name, error?.message); /* Optional best-effort cache. */ }
+  try { await cache?.put(key, response); } catch (error) { logIssue('warn', 'game-links', 'cache write failed', error); /* Optional best-effort cache. */ }
 }
 function json(data, ttl = 0) {
   return Response.json(data, {headers: {'Cache-Control': ttl ? `public, max-age=${ttl}` : 'no-store'}});
@@ -69,11 +90,12 @@ export async function gameLinks(request, {fetcher = fetch, cache = globalThis.ca
   const backupKey = new Request(new URL('/api/game-links/last-good', request.url));
   const cached = await cacheMatch(cache, key);
   if (cached) return cached;
+  const signal = AbortSignal.timeout(8000);
   try {
-    const upstream = await fetcher(GAME_DIRECTORY, {signal: AbortSignal.timeout(8000), redirect: 'manual', headers: {Accept: 'text/html'}});
+    const upstream = await upstreamFetch(fetcher, GAME_DIRECTORY, {signal, redirect: 'manual', headers: {Accept: 'text/html'}});
     if (!upstream.ok || !upstream.headers.get('Content-Type')?.includes('text/html')) {
       await upstream.body?.cancel();
-      throw new Error('Directory unavailable');
+      throw new ProbeError(upstream.ok ? 'not_html' : 'http', `Directory responded ${upstream.status} ${upstream.headers.get('Content-Type') ?? ''}`.trim());
     }
     const links = await parseGameLinks(upstream, Rewriter);
     const data = {source: GAME_DIRECTORY, mode:'official', links, version:detectedVersion(links), updatedAt:new Date().toISOString()};
@@ -82,23 +104,25 @@ export async function gameLinks(request, {fetcher = fetch, cache = globalThis.ca
     await cachePut(cache, key, response.clone());
     return response;
   } catch (error) {
-    console.warn('[game-links] directory refresh failed; using fallback', error?.name, error?.message);
+    // `reason` explains why the official directory was not used; it is absent when mode is 'official'.
+    const reason = signal.aborted ? 'timeout' : classify(error);
+    logIssue(reason === 'internal' ? 'error' : 'warn', 'game-links', 'directory refresh failed; using fallback', error, {reason});
     const backup = await cacheMatch(cache, backupKey);
     if (backup) {
       try {
         const data = await backup.json();
-        if (Date.now() - Date.parse(data.updatedAt) < LAST_GOOD_MS) return json({...data, mode:'stale'});
-      } catch (error) { console.warn('[game-links] invalid last-good backup', error?.name, error?.message); /* Falls through to configuration. */ }
+        if (Date.now() - Date.parse(data.updatedAt) < LAST_GOOD_MS) return json({...data, mode:'stale', reason});
+      } catch (backupError) { logIssue('warn', 'game-links', 'invalid last-good backup', backupError); /* Falls through to configuration. */ }
     }
     const links = resolveEntries(fallbackEntries, fallbackVersion).filter(link => link.url);
-    return json({source:GAME_DIRECTORY, mode:links.length ? 'configured' : 'unavailable', links, version:detectedVersion(links), updatedAt:null});
+    return json({source:GAME_DIRECTORY, mode:links.length ? 'configured' : 'unavailable', links, version:detectedVersion(links), updatedAt:null, reason});
   }
 }
 
 async function inspectGamePage(response, Rewriter) {
   let title = '', script = false;
   const refreshes = [];
-  await new Rewriter().on('title', {text(chunk) { title += chunk.text; }})
+  const rewriter = new Rewriter().on('title', {text(chunk) { title += chunk.text; }})
     .on('meta[http-equiv]', {element(element) {
       if (element.getAttribute('http-equiv')?.trim().toLowerCase() === 'refresh') {
         refreshes.push(element.getAttribute('content') || '');
@@ -106,8 +130,8 @@ async function inspectGamePage(response, Rewriter) {
     }})
     .on('script[src]', {element(element) {
       if (/^(?:\.\/)?Scripts\/Common\.js(?:\?.*)?$/i.test(element.getAttribute('src') || '')) script = true;
-    }})
-    .transform(new Response(await boundedText(response))).arrayBuffer();
+    }});
+  await rewrite(rewriter, await boundedText(response));
   return {game:title.trim() === 'Bondage Club' && script, refreshes};
 }
 
@@ -118,6 +142,11 @@ export function refreshTarget(content, currentURL) {
   if (/^(['"])(.*)\1$/.test(value)) value = value.slice(1, -1);
   if (!value) return null;
   try { return new URL(value, currentURL).href; } catch { return null; }
+}
+
+// A malformed Location header is an unusable redirect (reported as such), not a failure of the probe itself.
+function resolveLocation(location, base) {
+  try { return location ? new URL(location, base).href : null; } catch { return null; }
 }
 
 export async function gameLinkStatus(request, {fetcher = fetch, cache = globalThis.caches?.default, Rewriter = globalThis.HTMLRewriter} = {}) {
@@ -144,11 +173,11 @@ export async function gameLinkStatus(request, {fetcher = fetch, cache = globalTh
   }
   try {
     while (true) {
-      const response = await fetcher(url, {method:'GET', redirect:'manual', signal, headers:{Accept:'text/html'}});
+      const response = await upstreamFetch(fetcher, url, {method:'GET', redirect:'manual', signal, headers:{Accept:'text/html'}});
       if ([301,302,303,307,308].includes(response.status)) {
         const location = response.headers.get('Location');
         await response.body?.cancel();
-        const next = location && new URL(location, url).href;
+        const next = resolveLocation(location, url);
         if (!follow(next, 'http')) { result = {state:'unknown', reason:'redirect'}; break; }
         continue;
       }
@@ -171,8 +200,10 @@ export async function gameLinkStatus(request, {fetcher = fetch, cache = globalTh
       break;
     }
   } catch (error) {
-    if (!signal.aborted) console.warn('[game-link-status] probe failed', url, error?.name, error?.message);
-    result = {state:'unknown', reason:signal.aborted ? 'timeout' : 'network'};
+    // `url` already passed canProbe (approved hosts, no query or credentials), so it is safe to log.
+    const reason = signal.aborted ? 'timeout' : classify(error);
+    logIssue(reason === 'internal' ? 'error' : 'warn', 'game-link-status', 'probe failed', error, {reason, url});
+    result = {state:'unknown', reason};
   }
   const response = json({...result, redirects, checkedAt:new Date().toISOString(), durationMs:Date.now() - started}, 60);
   await cachePut(cache, new Request(key), response.clone());

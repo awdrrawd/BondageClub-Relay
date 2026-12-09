@@ -1,5 +1,6 @@
 import {monitor} from './_monitor.js';
 import {gameLinks, gameLinkStatus} from './_game-links.js';
+import {logIssue} from './_log.js';
 const hosts = ['bondageprojects.elementfx.com', 'bondage-europe.com', 'bondageprojects.com', 'bondage-asia.com', 'bondageeurope.com'];
 export function officialOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value && hosts.some(h => u.hostname === h || u.hostname.endsWith('.' + h)); } catch { return false; }
@@ -31,10 +32,10 @@ export default {
     try {
       const response = await fetch(target, {headers:{Upgrade:'websocket',Origin:origin},redirect:'manual'});
       if (response.status === 101 && response.webSocket) return response;
-      console.warn('[relay] upstream handshake failed', url.pathname, response.status);
+      logIssue('warn', 'relay', 'upstream handshake failed', null, {path: url.pathname, status: response.status});
       await response.body?.cancel(); return new Response('Upstream handshake failed', {status:502});
     } catch (error) {
-      console.error('[relay] upstream unreachable', url.pathname, error?.name, error?.message);
+      logIssue('error', 'relay', 'upstream unreachable', error, {path: url.pathname});
       return new Response('Upstream unreachable', {status:502});
     }
   },

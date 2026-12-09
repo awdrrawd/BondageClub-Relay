@@ -1,3 +1,4 @@
+import {logIssue} from './_log.js';
 // Public aggregates only; never expose raw analytics responses.
 const TTL = 300000;
 const QUERY = `query Load($account: string, $script: string, $start: string, $today: string, $end: string) {
@@ -72,7 +73,7 @@ export function createMonitor({fetcher=(...args)=>fetch(...args), clock=()=>Date
     if (key !== configKey) { memo=undefined; pending=undefined; configKey=key; }
     const now=clock();
     if (memo && memo.expires > now) return response(memo.data);
-    if (!pending) pending=(async()=>{
+    const load=async()=>{
       // A configuration fingerprint prevents serving a previous project's cached metrics.
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
       const fingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
@@ -85,13 +86,13 @@ export function createMonitor({fetcher=(...args)=>fetch(...args), clock=()=>Date
           const expires=Date.parse(data.updatedAt)+TTL;
           if (expires>clock()) return {data,expires};
         }
-      } catch (error) { console.warn('[monitor] cache read failed', error?.name, error?.message); /* Cache is an optimization, not an availability requirement. */ }
+      } catch (error) { logIssue('warn','monitor','cache read failed',error); /* Cache is an optimization, not an availability requirement. */ }
       // Pages uses GraphQL String; Workers analytics uses the custom string scalar.
       const query = QUERY.replaceAll('workersInvocationsAdaptive',dataset)
         .replaceAll(': string', dataset === 'pagesFunctionsInvocationsAdaptiveGroups' ? ': String' : ': string');
-      const historyRequest = historyQuery(dataset,now);
       const historyPromise = (async()=>{
         try {
+          const historyRequest = historyQuery(dataset,now);
           const res=await fetcher('https://api.cloudflare.com/client/v4/graphql',{
             method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
             body:JSON.stringify({query:historyRequest.query,variables:{...historyRequest.variables,account,script}}),
@@ -101,40 +102,51 @@ export function createMonitor({fetcher=(...args)=>fetch(...args), clock=()=>Date
           const body=await res.json();
           if(body.errors?.length) throw new Error('history query');
           return summarizeHistory(body.data?.viewer?.accounts?.[0],historyRequest.variables);
-        } catch (error) { console.warn('[monitor] history query failed', error?.name, error?.message); return {state:'unavailable'}; }
+        } catch (error) { logIssue('warn','monitor','history query failed',error,{reason:error?.name==='TimeoutError'?'timeout':'history'}); return {state:'unavailable'}; }
       })();
-      let data, reason = 'network';
+      // 'internal' until the request is actually in flight, so our own exceptions are not labelled as network failures.
+      let data, reason = 'internal';
+      const signal = AbortSignal.timeout(10000);
       try {
         const end=new Date(now).toISOString();
+        const body=JSON.stringify({query,variables:{account,script,start:new Date(now-86400000).toISOString(),today:end.slice(0,10)+'T00:00:00.000Z',end}});
+        reason = 'network';
         const res=await fetcher('https://api.cloudflare.com/client/v4/graphql',{
           method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
-          body:JSON.stringify({query,variables:{account,script,start:new Date(now-86400000).toISOString(),today:end.slice(0,10)+'T00:00:00.000Z',end}}),
-          signal:AbortSignal.timeout(10000),redirect:'manual',
+          body,
+          signal,redirect:'manual',
         });
         reason = res.status === 401 || res.status === 403 ? 'authorization' : res.status === 429 ? 'rate_limit' : 'upstream_http';
         if (!res.ok) throw new Error('upstream');
         reason = 'invalid_response';
-        const body=await res.json();
-        if (body.errors?.length) {
-          const messages = body.errors.map(error => String(error.message || '')).join(' ');
+        const payload=await res.json();
+        if (payload.errors?.length) {
+          const messages = payload.errors.map(error => String(error.message || '')).join(' ');
           reason = /permission|not authorized|unauthorized|authentication|access denied|forbidden/i.test(messages) ? 'authorization'
             : /limit|quota|too many|too wide/i.test(messages) ? 'query_limit'
             : /unknown|type|syntax|field|argument|variable|enum/i.test(messages) ? 'query_schema' : 'graphql';
           throw new Error('graphql');
         }
         reason = 'response_shape';
-        data=summarize(body.data?.viewer?.accounts?.[0],now,label);
+        data=summarize(payload.data?.viewer?.accounts?.[0],now,label);
       } catch (error) {
+        // A timeout can surface while connecting or while reading the body; either way it is a timeout.
+        if (signal.aborted || error?.name === 'TimeoutError') reason = 'timeout';
         // Log only the classified reason and error name/message; never the token or raw response.
-        console.warn('[monitor] analytics query failed', reason, error?.name, error?.message);
+        logIssue(reason === 'internal' ? 'error' : 'warn','monitor','analytics query failed',error,{reason});
         // Never send CF errors, token, script identifiers or raw response fields to visitors.
         data={state:'unavailable',reason,project:label,updatedAt:new Date(now).toISOString()};
       }
       const history = await historyPromise;
       if(data.state === 'ready' || data.state === 'no_data') data.history=history;
-      try { await cache?.put(cacheKey,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}})); } catch (error) { console.warn('[monitor] cache write failed', error?.name, error?.message); }
+      try { await cache?.put(cacheKey,new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=300'}})); } catch (error) { logIssue('warn','monitor','cache write failed',error); }
       return {data,expires:now+TTL};
-    })();
+    };
+    // Anything thrown outside the guarded steps (digest, query building) must not become an unhandled 500 or leave a rejected `pending`.
+    if (!pending) pending=load().catch(error=>{
+      logIssue('error','monitor','unexpected failure',error,{reason:'internal'});
+      return {data:{state:'unavailable',reason:'internal',project:label,updatedAt:new Date(now).toISOString()},expires:now+TTL};
+    });
     const current=pending;
     try { const result=await current; if(configKey===key) memo=result; return response(result.data); }
     finally { if(pending===current) pending=undefined; }

@@ -7,7 +7,7 @@ const template = await readFile(new URL('../src/client.user.js', import.meta.url
 const runtime = await readFile(new URL('../src/runtime.js', import.meta.url), 'utf8');
 const code = template.replace('"__RELAY_ORIGIN__"', '"https://my-relay.pages.dev"');
 function harness(mode='relay') {
-  const timeouts = new Map(), intervals = new Map(), events = new Map(), nodes = [], warnings = [];
+  const timeouts = new Map(), intervals = new Map(), events = new Map(), nodes = [], warnings = [], debugs = [];
   let next=0;
   function element(tag) {
     const node={tag, tagName:tag.toUpperCase(),style:{},handlers:new Map(),attrs:{}, getBoundingClientRect:()=>({width:340,height:180,left:448,right:788}), focus(){}, children:[], removed:false, append(...children){this.children.push(...children)}, remove(){this.removed=true}, setAttribute(key,value){this.attrs[key]=value}, addEventListener(key,fn){this.handlers.set(key,fn)},removeEventListener(key){this.handlers.delete(key)}, attachShadow(){this.shadow=element('shadow');return this.shadow}};
@@ -15,8 +15,8 @@ function harness(mode='relay') {
   }
   const document={readyState:'complete',head:element('head'),documentElement:element('html'),body:element('body'),createElement:element,addEventListener:(key,fn)=>events.set('doc:'+key,fn),removeEventListener:key=>events.delete('doc:'+key)};
   const window={setTimeout:(fn,ms)=>{timeouts.set(++next,{fn,ms});return next},clearTimeout:id=>timeouts.delete(id),innerWidth:800,innerHeight:600,setInterval:fn=>{intervals.set(++next,fn);return next},clearInterval:id=>intervals.delete(id),addEventListener:(key,fn)=>events.set(key,fn),removeEventListener:key=>events.delete(key),alert:text=>warnings.push(text)};
-  const ctx=vm.createContext({window,document,location:{pathname:'/R131/BondageClub/',href:'https://bondage-europe.com/R131/BondageClub/'},URL,localStorage:{getItem:()=>mode},console:{info(){},error:text=>warnings.push(text)}});
-  return {window,document,ctx,nodes,intervals,events,warnings,timeouts};
+  const ctx=vm.createContext({window,document,location:{pathname:'/R131/BondageClub/',href:'https://bondage-europe.com/R131/BondageClub/'},URL,localStorage:{getItem:()=>{if(mode==='storage-throws')throw new Error('storage blocked');return mode}},console:{info(){},error:text=>warnings.push(text),debug:(...args)=>debugs.push(args)}});
+  return {window,document,ctx,nodes,intervals,events,warnings,timeouts,debugs};
 }
 test('official URL scopes reject lookalikes',()=>{
   const include=new RegExp(/^\/\/ @include\s+\/(.*)\/$/m.exec(template)[1]);
@@ -183,4 +183,18 @@ test('Asia version-root entry loads the bubble and intercepts the socket',()=>{
     assert.equal(h.window.__BCRelayLoader,undefined);
     assert.equal(h.document.head.children.length,0);
   }
+});
+
+test('unreadable mode storage keeps the native connection and leaves a debug trace',()=>{
+  const h=harness('storage-throws');vm.runInContext(code,h.ctx);
+  assert.equal(h.window.__BCRelayLoader.mode,'native');
+  assert.equal(h.debugs.length,1);
+  assert.match(h.debugs[0][0],/BC Relay Test/);assert.match(h.debugs[0][1].message,/storage blocked/);
+});
+test('io() called with an unparsable URL is passed through untouched and the skip is traced',()=>{
+  const h=harness('relay');vm.runInContext(code,h.ctx);
+  const calls=[];h.window.io=(...args)=>{calls.push(args);return {on(){}}};
+  h.window.io('http://[bad');
+  assert.equal(calls.length,1);assert.deepEqual(calls[0],['http://[bad']);
+  assert.ok(h.debugs.some(args=>/不是網址/.test(args[0])));
 });

@@ -24,7 +24,9 @@
     query_schema: ['GraphQL 查詢格式不相容', 'Incompatible GraphQL query'],
     graphql: ['Cloudflare 拒絕查詢', 'Cloudflare rejected the query'],
     response_shape: ['統計回應結構不符', 'Unexpected metrics structure'],
-    network: ['查詢連線失敗或逾時', 'Query connection failed or timed out'],
+    network: ['查詢連線失敗', 'Query connection failed'],
+    timeout: ['查詢逾時', 'Query timed out'],
+    internal: ['監看服務內部錯誤', 'Monitor internal error'],
   };
   const numberFormats = {
     zh: new Intl.NumberFormat('zh-TW', {maximumFractionDigits:2}),
