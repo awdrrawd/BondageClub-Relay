@@ -17,6 +17,7 @@ const fixture = `<div style="padding:20px; display:flex;">
 const gameHTML = '<title>Bondage Club</title><script src="Scripts/Common.js"></script>';
 const configSource = await readFile(new URL('../src/game-config.js', import.meta.url), 'utf8');
 const backendSource = await readFile(new URL('../src/_game-links.js', import.meta.url), 'utf8');
+const logSource = await readFile(new URL('../src/_log.js', import.meta.url), 'utf8');
 
 test('navigation and version templates reject unsafe URLs and do not guess ambiguous versions', () => {
   assert.equal(navigationURL(null, ` window.location.href = "https://new.example/R200/"; `), 'https://new.example/R200/');
@@ -46,7 +47,7 @@ test('meta refresh resolves relative destinations without executing page scripts
 });
 
 test('Cloudflare parser, stale fallback, cache and status checks use actual Workers runtime', async t => {
-  const script = configSource.replace(/^export /gm, '') + '\n' + backendSource
+  const script = configSource.replace(/^export /gm, '') + '\n' + logSource.replace(/^export /gm, '') + '\n' + backendSource
     .replace(/^import .*\n|^export \{.*\n/gm, '').replace(/^export /gm, '') + `
     export default { async fetch(request) {
       const incoming = new URL(request.url);
@@ -162,14 +163,14 @@ test('Cloudflare parser, stale fallback, cache and status checks use actual Work
 const frontendSource = await readFile(new URL('../src/game-links.js', import.meta.url), 'utf8');
 const i18nSource = await readFile(new URL('../src/site-i18n.js', import.meta.url), 'utf8');
 function find(node, cls) { return (node.className || '').split(' ').includes(cls) ? node : node.children?.map(child => find(child, cls)).find(Boolean); }
-async function pageHarness(initial, stored = {}, imageWorks = true, probeReply = null) {
+async function pageHarness(initial, stored = {}, imageWorks = true, probeReply = null, consoleLike = null) {
   const nodes = new Map(), requests = [], images = [];
   function node() { return {dataset:{}, children:[], handlers:{}, setAttribute(name,value) { this[name] = value; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; }, addEventListener(name, fn) { this.handlers[name] = fn; }}; }
   for (const id of ['game-links-status','game-links','game-links-retry','game-links-check','game-links-settings','game-links-input','game-version-input','game-settings-status','game-settings-reset','entry-count','ready-count','directory-version','check-action-label']) nodes.set(id, node());
   let directory = initial;
   const storage = new Map(Object.entries(stored));
   const doc = {...node(), documentElement:{}, querySelectorAll:()=>[], getElementById:id=>nodes.get(id),createElement:node,dispatchEvent(event) {this.handlers[event.type]?.(event);}};
-  const context = vm.createContext({Event,navigator:{language:'en'},location:{hash:''},window:node(),URL, AbortSignal, AbortController, setTimeout, clearTimeout, localStorage:{getItem:key => storage.get(key),setItem:(key,value) => storage.set(key,value)},
+  const context = vm.createContext({...(consoleLike ? {console:consoleLike} : {}),Event,navigator:{language:'en'},location:{hash:''},window:node(),URL, AbortSignal, AbortController, setTimeout, clearTimeout, localStorage:{getItem:key => storage.get(key),setItem:(key,value) => storage.set(key,value)},
     document:doc,
     Image:class { set src(value) { if (!value) return; images.push(value); queueMicrotask(() => imageWorks ? this.onload?.() : this.onerror?.()); } },
     fetch:async url => {
@@ -269,4 +270,28 @@ test('language changes preserve check results and drafts without refetching', as
  assert.equal(h.requests.length,calls);
  const failed=await pageHarness(officialData(),{},false);
  assert.equal(failed.nodes.get('ready-count').textContent,'0 / 1');
+});
+
+test('corrupt or unusable saved entries are reported to the user instead of silently dropped', async () => {
+  const key = 'bc-relay-entry-settings-v1';
+  for (const stored of ['{not json', '5', JSON.stringify({entries:'not-a-url', version:''})]) {
+    const logs = [];
+    const h = await pageHarness(officialData(), {[key]: stored}, true, null, {warn:(...args) => logs.push(args), error:(...args) => logs.push(args), info(){}, log(){}});
+    assert.match(h.nodes.get('game-settings-status').textContent, /could not be read/, stored);
+    assert.ok(logs.length >= 1, 'the cause is logged: ' + stored);
+    assert.match(h.nodes.get('game-links-input').value, /America Server/, 'site defaults are shown');
+  }
+  for (const stored of [undefined, JSON.stringify({entries:'', version:''}), JSON.stringify({entries:'Mine | https://www.bondage-asia.com/club/R999/', version:'R999'})]) {
+    const logs = [];
+    const h = await pageHarness(officialData(), stored === undefined ? {} : {[key]: stored}, true, null, {warn:(...args) => logs.push(args), error:(...args) => logs.push(args), info(){}, log(){}});
+    assert.ok(!h.nodes.get('game-settings-status').textContent, 'no notice for missing or valid settings');
+    assert.deepEqual(logs, []);
+  }
+});
+
+test('new server-check reasons get their own text instead of the generic unconfirmed label', async () => {
+  for (const [reason, text] of [['too_large', /too large/i], ['parse', /could not be parsed/i], ['internal', /check error/i], ['network', /Connection unconfirmed/]]) {
+    const h = await pageHarness(officialData(), {}, true, {state:'unknown', reason});
+    assert.match(find(h.nodes.get('game-links').children[0], 'server-state').textContent, text, reason);
+  }
 });

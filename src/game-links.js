@@ -14,8 +14,20 @@ let directory = {links:[], mode:'unavailable'}, cards = [], run = 0, controller;
 let loading = true, checking = false, feedbackKey = '';
 initLanguage();
 
-function readSaved(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function writeSaved(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
+// Keys whose stored text exists but is not valid JSON; the caller decides whether the user must be told.
+const corrupt = new Set();
+function readSaved(key) {
+  let raw;
+  try { raw = localStorage.getItem(key); }
+  catch (error) { console.warn('[Relay] browser storage unavailable', key, error); return null; }
+  if (raw == null) return null;
+  try { return JSON.parse(raw); }
+  catch (error) { console.warn('[Relay] stored data is not valid JSON and is ignored', key, error); corrupt.add(key); return null; }
+}
+function writeSaved(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (error) { console.warn('[Relay] could not save to browser storage', key, error); return false; }
+}
 function validLinks(links) {
   return Array.isArray(links) && links.length > 0 && links.every(link => typeof link.name === 'string' && gameVersion(link.url));
 }
@@ -40,14 +52,23 @@ function parseEntries(value) {
 }
 let custom = [], manualVersion = '';
 const saved = readSaved(settingsKey);
+// Settings that exist but cannot be used fall back to site defaults; the user is told instead of losing them silently.
+let discarded = corrupt.has(settingsKey);
 try {
   if (saved && typeof saved.entries === 'string') {
     custom = parseEntries(saved.entries);
     manualVersion = validVersion(saved.version) ? saved.version : '';
+  } else if (saved) {
+    discarded = true;
+    console.warn('[Relay] saved settings have an unexpected shape; using site defaults', saved);
   }
-} catch { /* Invalid browser settings use site defaults. */ }
+} catch (error) {
+  discarded = true;
+  console.warn('[Relay] saved entries are invalid; using site defaults', error);
+}
 input.value = saved && custom.length ? saved.entries : fallbackEntries.map(entry => entry.name + ' | ' + entry.url).join('\n');
 versionInput.value = manualVersion;
+if (discarded) showFeedback('settingsDiscarded');
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -67,7 +88,7 @@ function serverText(data) {
   if (data.state === 'idle') return t('pending');
   if (data.state === 'checking') return t('checking');
   if (data.reason === 'http') return 'HTTP ' + data.httpStatus;
-  return t({'not-game':'notGame',timeout:'timeout',redirect:'redirectUnknown',unsupported:'unsupported'}[data.reason] || 'unconfirmed');
+  return t({'not-game':'notGame',timeout:'timeout',redirect:'redirectUnknown',unsupported:'unsupported',network:'network',too_large:'tooLarge',parse:'parseFailed',internal:'checkerError'}[data.reason] || 'unconfirmed');
 }
 function updateCard(card) {
   const {entry, serverData, localState} = card;

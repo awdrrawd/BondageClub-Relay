@@ -29,7 +29,8 @@
   }
   const key = 'bc-relay-test-mode-v1';
   let mode = 'native';
-  try { mode = localStorage.getItem(key) || 'native'; } catch {}
+  // Unreadable storage (privacy mode, blocked cookies) falls back to the untouched native connection; leave a trace for troubleshooting.
+  try { mode = localStorage.getItem(key) || 'native'; } catch (error) { console.debug('[BC Relay Test] 無法讀取已儲存模式，使用原版直連', error); }
   if (!['native','websocket','relay'].includes(mode)) mode = 'native';
   let status = '等待官方連線初始化', intercepted = false;
   if (window.__BCRelayLoader) return;
@@ -56,7 +57,8 @@
     const proxy = new Proxy(factory, {
       apply(target, that, args) {
         let server;
-        try { server = new URL(args[0], location.href); } catch {}
+        // io() may be called with a non-URL argument by other code; such calls are not BC servers and pass through unchanged.
+        try { server = new URL(args[0], location.href); } catch (error) { console.debug('[BC Relay Test] io() 參數不是網址，略過攔截', error); }
         const env = server?.hostname === 'bondage-club-server.herokuapp.com' ? 'prod' : server?.hostname === 'bondage-club-server-test.herokuapp.com' ? 'test' : null;
         if (!env) return Reflect.apply(target, that, args);
         intercepted = true;
