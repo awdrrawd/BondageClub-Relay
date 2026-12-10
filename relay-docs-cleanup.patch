@@ -1,0 +1,489 @@
+From 5dbb0d4b5edaf0e4ae6f154e927161f8bf597a3c Mon Sep 17 00:00:00 2001
+From: dev <dev@example.invalid>
+Date: Thu, 10 Dec 2026 03:48:39 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?docs:=20=E6=A0=A1=E6=AD=A3=20README=20?=
+ =?UTF-8?q?=E8=88=87=20docs=20=E7=9A=84=E9=81=8E=E6=99=82=E5=85=A7?=
+ =?UTF-8?q?=E5=AE=B9=E4=B8=A6=E6=95=B4=E4=BD=B5=E9=87=8D=E8=A4=87=E6=AE=B5?=
+ =?UTF-8?q?=E8=90=BD?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- README／README.en：Dependabot 實際為每週檢查 npm 與 Actions（原寫每月只檢查 Actions）；移除與安裝段重複的更新說明；補上錯誤處理文件連結
+- architecture：修正 client／runtime 分工（輪詢在 runtime.js），補齊 runtime、panel、_monitor、_log、測試等檔案分工，移除失去對照的「前述舊版」句子，修正簡繁混用錯字
+- connection-test：移除一次性的提交說明與版本沿革（0.1.1／0.1.2），安裝步驟改指向 README 避免三處重複，「中繼設定狀態」改為實際的「服務資訊」，釐清 STAGE 100／z-index 101
+- error-handling-todo → error-handling：已處理的批次表格整併為分類與日誌規範，只保留仍待辦的兩項
+- game-entries：補上 /api/game-link-status 的 unsupported（HTTP 400），標示 2026-09-26 為歷史觀測
+- monitor.md：移除一次性敘述，合併分散的英文段落，修正錯字
+- index.html：說明文字的「中繼設定狀態」改為頁尾「服務資訊」
+---
+ README.en.md                |  7 +++--
+ README.md                   |  7 +++--
+ docs/architecture.md        | 13 ++++++---
+ docs/connection-test.md     | 38 ++++++++++---------------
+ docs/error-handling-todo.md | 55 -------------------------------------
+ docs/error-handling.md      | 40 +++++++++++++++++++++++++++
+ docs/game-entries.md        |  3 +-
+ src/index.html              |  2 +-
+ src/monitor/monitor.md      | 11 ++++----
+ 9 files changed, 79 insertions(+), 97 deletions(-)
+ delete mode 100644 docs/error-handling-todo.md
+ create mode 100644 docs/error-handling.md
+
+diff --git a/README.en.md b/README.en.md
+index 62b8a6e..0c09cad 100644
+--- a/README.en.md
++++ b/README.en.md
+@@ -34,9 +34,9 @@ The bubble and polling are removed after login. Reload to configure again. If th
+ 
+ **Tampermonkey is the supported relay installation method.** Bookmark and console injection normally occur after official socket initialization and cannot reliably intercept the connection, so those loading methods are not offered.
+ 
+-## Installation and development
++## Development and deployment
+ 
+-Install or update through the deployment's `/install.user.js`, not the repository template. Remote UI refreshes on page load; the early connection core updates through Tampermonkey's update checks.
++Requires Node.js 22.13 or later (CI and Cloudflare use 24).
+ 
+ ```sh
+ npm ci
+@@ -47,8 +47,9 @@ Cloudflare build: `npm test && npm run build:relay`; output: `dist-relay`; NODE_
+ 
+ - [Deployment and troubleshooting (Chinese)](docs/connection-test.md)
+ - [Architecture and game updates (Chinese)](docs/architecture.md)
++- [Error handling and logging conventions (Chinese)](docs/error-handling.md)
+ 
+-No upstream checkout, pinned game SHA, R2 or asset CDN is required. GitHub CI runs tests/build; Dependabot checks Actions monthly without auto-merging.
++No upstream checkout, pinned game SHA, R2 or asset CDN is required. GitHub CI runs tests and the build on pushes to main and on pull requests; Dependabot checks npm dev dependencies and GitHub Actions weekly without auto-merging.
+ 
+ ## Use statement
+ 
+diff --git a/README.md b/README.md
+index edb4ba3..5c10fe3 100644
+--- a/README.md
++++ b/README.md
+@@ -34,9 +34,9 @@
+ 
+ **只支援 Tampermonkey 方式作為中繼安裝。** 書籤與控制台注入通常晚於官方 Socket 初始化，不能可靠接管連線，因此不提供這兩種載入方式。
+ 
+-## 安裝與開發
++## 開發與部署
+ 
+-從部署站 `/install.user.js` 安裝或更新，不能直接安裝倉庫模板。遠端面板每次開頁載入最新版；早期連線核心由 Tampermonkey 更新檢查處理。
++需要 Node.js 22.13 以上（CI 與 Cloudflare 使用 24）。
+ 
+ ```sh
+ npm ci
+@@ -47,8 +47,9 @@ Cloudflare：組建 `npm test && npm run build:relay`，輸出 `dist-relay`，NO
+ 
+ - [部署、安裝與排錯](docs/connection-test.md)
+ - [架構與遊戲更新維護](docs/architecture.md)
++- [錯誤處理與日誌規範](docs/error-handling.md)
+ 
+-不需要官方來源 SHA、R2 或素材 CDN。GitHub CI 執行測試與組建，Dependabot 每月檢查 Actions，不自動合併。
++不需要官方來源 SHA、R2 或素材 CDN。GitHub CI 在 main 推送與 PR 執行測試與組建；Dependabot 每週檢查 npm 開發依賴與 GitHub Actions，不自動合併。
+ 
+ ## 使用聲明
+ 
+diff --git a/docs/architecture.md b/docs/architecture.md
+index e94a6de..e363978 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -16,16 +16,21 @@ C 模式不只握手：登入與後續遊戲通訊都經 Cloudflare，不會登
+ 
+ | 路徑 | 用途 |
+ | --- | --- |
+-| src/client.user.js | 攔截 io、A/B/C 模式、連線提示與登入輪詢 |
+-| src/worker.js | 產生安裝脚本、驗證握手、轉送固定正式／測試服 |
++| src/client.user.js | 早期連線核心：攔截 io、A/B/C 模式與儲存、連線狀態與登入事件（暴露 `__BCRelayLoader`） |
++| src/runtime.js、src/panel.css、src/icon.webp | 遠端面板（Shadow DOM）、連線提示與登入前輪詢；登入後移除 |
++| src/worker.js | 產生安裝腳本、驗證握手、轉送固定正式／測試服，並提供 `/api/*` |
+ | src/game-config.js | 入口模板、歷史起點、版本格式與檢查白名單 |
+ | src/_game-links.js | 官方清單解析、快取與遊戲頁導向檢查 |
+ | src/game-links.js | 首頁清單、瀏覽器備援與本機素材檢查 |
+ | src/site-i18n.js | 首頁中英文文案與語言偏好 |
+ | src/index.html、src/site.css | 遊戲入口、Relay 安裝與 Lite 說明 |
++| src/_monitor.js、src/monitor/ | 公開負載監看 API 與頁面，見 [監看文件](monitor.md) |
++| src/_log.js | 伺服器端日誌，見 [錯誤處理與日誌規範](error-handling.md) |
+ | scripts/build-relay.mjs | 產生首頁、路由、標頭與 dist-relay |
+ | tests/relay.test.mjs | 網址、安裝防護、路由與登入輪詢測試 |
+ | tests/game-links.test.mjs | 入口解析、導向安全、備援順序與首頁狀態測試 |
++| tests/error-paths.test.mjs | 失敗原因分類與日誌內容（不含 token／Origin） |
++| tests/monitor.test.mjs、tests/monitor-ui.test.mjs | 監看 API 與監看頁測試 |
+ | docs/connection-test.md | 部署設定、安裝與人工驗證 |
+ 
+ 保留 build:relay 與 dist-relay 名稱，現有 Cloudflare 設定無須修改。build 是同一流程的別名。完整來源下載、固定 SHA、鏡像入口及 Service Worker 已移除；舊方案仍可從 Git 歷史查閱。首頁另有輕量的官方入口解析、備援與 HTML／圖示檢查，見 [快速入口設計](game-entries.md)。
+@@ -46,7 +51,7 @@ C 模式不只握手：登入與後續遊戲通訊都經 Cloudflare，不會登
+ 
+ 目前版本路徑接受 R131、R132Beta1 等形式，不需因數字增加而改動。未知上游不會強行當作原有正式服中繼，驗證時需看 WS 實際目的地。
+ 
+-遊戲更新後確認：C 模式連自己的 pages.dev、握手 101、登入、聊天、換房，以及短暫斷網後重新連線。插件更新須从部署站 /install.user.js 安裝並重載；只更新 Worker 無須重裝插件，既有連線不保證立刻套用新部署。
++遊戲更新後確認：C 模式連自己的 pages.dev、握手 101、登入、聊天、換房，以及短暫斷網後重新連線。插件更新須從部署站 /install.user.js 安裝並重載；只更新 Worker 無須重裝插件，既有連線不保證立刻套用新部署。
+ 
+ ## 限制
+ 
+@@ -58,4 +63,4 @@ Worker 限定官方 Origin 與固定上游，不記錄登入或聊天內容。Or
+ 
+ src/client.user.js 是穩定的早期連線核心，暴露版本為 1 的 __BCRelayLoader 給遠端 UI 使用。src/runtime.js 管理面板與登入前輪詢；src/panel.css 使用 Shadow DOM 隔離樣式。src/index.html、src/site.css 是部署站安裝入口。
+ 
+-runtime 或樣式更新不需要重裝；核心改動提高 userscript 版本，由管理器檢查更新。登入後面板及輪詢完全移除，登出不重建。這取代前述舊版僅隱藏面板的行為。
++runtime 或樣式更新不需要重裝；核心改動提高 userscript 版本，由管理器檢查更新。登入後面板及輪詢完全移除，登出不重建。
+diff --git a/docs/connection-test.md b/docs/connection-test.md
+index 528c620..a60289a 100644
+--- a/docs/connection-test.md
++++ b/docs/connection-test.md
+@@ -1,10 +1,10 @@
+-# 官方頁面連線比較測試
++# 部署與連線比較測試
+ 
+-本次測試不需要 R2、素材 CDN 或完整鏡像。官方頁面照常載入素材；只有 C 模式的遊戲 Socket 經過新 Relay 站。Lite 不變。
++此流程在官方頁面比較 A／B／C 三種連線模式。官方頁面照常載入素材，只有 C 模式的遊戲 Socket 經過 Relay 站；不需要 R2、素材 CDN 或完整鏡像。Lite 不受影響。
+ 
+-## 1. 提交與推送
++## 1. 推送到 GitHub
+ 
+-GitHub Desktop 選 BondageClub-Relay，確認沒有 upstream/.cache/dist/dist-relay。填寫提交說明，Commit，再 Push origin。沒有代你推送。
++將變更推送到 GitHub 的 BondageClub-Relay 倉庫。確認提交內容不含 `node_modules/`、`dist-relay/`、`.cache/`、`upstream/`（`.gitignore` 已排除）。
+ 
+ ## 2. 建立 Cloudflare Pages
+ 
+@@ -13,31 +13,21 @@ Workers & Pages → 建立 Pages → 連接 GitHub → BondageClub-Relay。
+ | 設定 | 值 |
+ | --- | --- |
+ | Framework preset | None |
+-| Production branch | 你推送的分支 |
++| Production branch | 正式環境分支（通常為 `main`） |
+ | Build command | `npm test && npm run build:relay` |
+ | Output directory | `dist-relay` |
+ | Root directory | 留空 |
+ | NODE_VERSION | 24 |
+ 
+-npm run build 與 npm run build:relay 都產生 dist-relay。插件依官方頁面原本要連的伺服器，分流到固定的 prod/test 上游，不更改官方 GameVersion。
++`npm run build` 與 `npm run build:relay` 都產生 `dist-relay`。插件依官方頁面原本要連的伺服器，分流到固定的 prod／test 上游，不更改官方 GameVersion。
+ 
+-部署完成後打開配發的 pages.dev 網址。點「中繼設定狀態」應看到 bc-official-relay-test；這只證明 Worker 可執行，不代表上游 Socket 已驗證成功。
++部署完成後打開配發的 pages.dev 網址。開啟頁尾「服務資訊」（`/api/relay-status`）應看到 `bc-official-relay-test`；這只證明 Worker 可執行，不代表上游 Socket 已驗證成功。
+ 
+-## 3. 使用 Tampermonkey 安裝
++## 3. 安裝插件
+ 
+-1. 前往 [Tampermonkey 官方網站](https://www.tampermonkey.net/)，選擇自己的瀏覽器，從對應的官方擴充功能商店安裝。
+-2. 確認 Tampermonkey 已啟用，並允許它在官方 BC 遊戲網站執行。若管理器提示需要「允許使用者指令碼」等權限，依提示完成設定。
+-3. 開啟 [BC Relay 安裝頁](https://bondageclub-relay.pages.dev/)，按「安裝／更新 Loader」；也可直接開啟 [install.user.js](https://bondageclub-relay.pages.dev/install.user.js)。在 Tampermonkey 確認安裝。
+-4. 在 Tampermonkey 管理面板確認 **BC Relay Connection Test** 已啟用，且只保留一份。不要直接複製倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。
+-5. 重新整理或重新開啟官方遊戲頁，點右下角氣球，選 **C · Cloudflare 中繼**，按「套用」並確認重新載入，再登入遊戲。預設 A 是原版直連。
++依 [README 的 Tampermonkey 安裝步驟](../README.md#使用-tampermonkey-安裝)，從部署站的 `/install.user.js` 安裝；自架者使用自己的 Relay 站網址。不要使用倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。
+ 
+-登入後氣球與輪詢會移除，需要重新設定時重新整理頁面。若沒有氣球，先檢查插件是否啟用、網站權限與其他連線插件衝突。
+-
+-**更新：**面板 JS／CSS 在重新開頁時載入；Loader 核心由 Tampermonkey 檢查更新，也可再次開啟上方安裝連結確認更新。自架者請使用自己的 Relay 站安裝連結。
+-
+-**只支援 Tampermonkey 方式作為中繼安裝。** 書籤與控制台注入通常晚於官方 Socket 初始化，不能可靠接管連線，因此不提供這兩種載入方式。
+-
+-## 4. 測試顺序
++## 4. 測試順序
+ 
+ 先停用其他會修改連線的插件，其他功能插件也建議暫停。每次只開一個遊戲頁，避免同帳號互踢。
+ 
+@@ -85,15 +75,15 @@ B/C 都改善：可能是 WebSocket-only 有幫助；只有 C 改善：較支持
+ 
+ ## 還原
+ 
+-更新插件也必須從自己部署站的 `/install.user.js` 安裝。倉庫的 `src/client.user.js` 是模板，未包含 Relay 網址；直接複製它不會啟用中繼。0.1.1 在 C 模式會因此中斷遊戲初始化；0.1.2 會先明確提示並停用插件，保留原版連線，需正確重裝後才能測試 C。
++更新插件必須從自己部署站的 `/install.user.js` 安裝。倉庫的 `src/client.user.js` 是模板，未包含 Relay 網址；直接使用時會先明確提示並停用插件、保留原版連線，需正確重裝後才能測試 C。
+ 
+ 停用或刪除 BC Relay Connection Test，再重新載入官方頁面，即恢復原版行為。插件不會改寫官方伺服器上的帳號設定。
+ 
+-Origin 限制不是對非瀏覽器程式的認證，任何公開中繼仍可能被濫用；僅供初期小規模測試。沒有自動回退直連，也不會暗中改用正式服。
++Origin 限制不是對非瀏覽器程式的認證，任何公開中繼仍可能被濫用；僅供小規模測試。沒有自動回退直連，也不會暗中改用正式服。
+ 
+ ## Loader 更新與自動化
+ 
+-首次從旧版切換到 0.2.0，請從部署站 `/install.user.js` 安裝一次。之後：
++從 0.2.0 之前的舊版升級時，請從部署站 `/install.user.js` 重新安裝一次。之後：
+ 
+ - `runtime.js`、面板 CSS：每次開頁從部署站載入，Cache-Control: no-store；重新整理才套用，不在遊戲中途熱更新。
+ - Loader 的早期 Socket 攔截核心：為避免遠端下載比官方連線慢，仍內建於安裝腳本。修改時需提高 `@version`，Tampermonkey 依自己的更新排程從本站 updateURL／downloadURL 更新；必要時按「檢查更新」，不需手動複製程式。
+@@ -115,6 +105,6 @@ GitHub Actions 在 main 推送、PR 與手動觸發時執行測試和建置。De
+ 
+ 預設右下角氣球，點擊展開；點面板外任意位置或 Escape 收合。氣球與面板空白／標題區可用滑鼠或觸控拖曳，選單與按鈕維持原本操作。位置只在本次頁面有效，重新整理回右下角；視窗縮小會限制在可見範圍。
+ 
+-LCE 的 src/core/constants.js 將登入 STAGE 設為 100，Relay 使用 101。icon.webp 原圖為 300×100，從 x=0／100／200 的三格各取 100×100，分別代表 A／B／C，直接使用 WebP sprite，不需 Base64。
++面板 z-index 為 101；LCE 的 `src/core/constants.js` 將登入 STAGE 設為 100。icon.webp 原圖為 300×100，從 x=0／100／200 的三格各取 100×100，分別代表 A／B／C，直接使用 WebP sprite（顯示尺寸 44×44），不需 Base64。
+ 
+ 連線中顯示旋轉框，成功發光，失敗黃光與驚嘆號。展開顯示未攔截、斷線或連線失敗的引導；Loader 尚未提供握手細節時，不猜測根因，請依 Console／Network 判斷。登入後仍移除 UI、計時器及拖曳事件。
+diff --git a/docs/error-handling-todo.md b/docs/error-handling-todo.md
+deleted file mode 100644
+index 67415b8..0000000
+--- a/docs/error-handling-todo.md
++++ /dev/null
+@@ -1,55 +0,0 @@
+-# 錯誤處理審查
+-
+-審查範圍：`src/`、`scripts/` 內所有 `try/catch`（約 40 處）。
+-
+-## 結論
+-
+-- 沒有「catch 後 throw 新 Error 卻遺失 cause」的錯誤包裝。
+-- 原先的主要問題是**裸 `catch {}` 直接吞掉錯誤、沒有日誌**，以及多種失敗被歸成同一個 `network` / `unavailable`，真正的錯誤（程式 bug、解析失敗、逾時、快取壞掉）無法從外部分辨。
+-- 對訪客隱藏 Cloudflare 回應內容是刻意的安全設計（`_monitor.js`），**不需要更改**；原因只寫在伺服器端日誌。
+-
+-## 已處理
+-
+-### 第一批（`fix/surface-swallowed-errors`，只加日誌）
+-
+-| 檔案 | 處理 |
+-| --- | --- |
+-| `worker.js` | 上游 WebSocket 握手失敗／無法連線時記錄路徑、狀態與錯誤名稱 |
+-| `_monitor.js` | 分析查詢、歷史查詢、快取讀寫失敗都記錄分類後的 reason 與錯誤（不含 token） |
+-| `_game-links.js` | 目錄更新失敗、備援損毀、探測失敗、快取讀寫失敗記錄日誌；使用者主動中止不記錄 |
+-| `client.user.js` | `io` 攔截失敗與模式儲存失敗，補上實際錯誤 |
+-| `game-links.js` | 載入、探測失敗記錄日誌；儲存表單時 `error.message` 不再被直接當 i18n key，改為記錄並顯示 `unexpectedError` |
+-| `monitor/monitor.js` | 空的 `new Error()` 改帶 HTTP 狀態，並記錄失敗原因 |
+-
+-### 第二批（細分失敗原因、縮小 catch、統一日誌）
+-
+-| 項目 | 處理 |
+-| --- | --- |
+-| `_monitor.js` reason | 起始 reason 改為 `internal`，只有請求真正送出後才是 `network`；逾時（無論在連線或讀取本文時）標為 `timeout`。`monitor.js` 補 `timeout`、`internal` 顯示文字，`network` 不再宣稱「或逾時」 |
+-| `_monitor.js` 防護 | 原 IIFE 改為 `load()`，外層 `.catch` 記錄 error 並回傳 `unavailable`／`internal`（同樣快取 5 分鐘）；`pending` 不會留下 rejected promise，不再出現未處理的 500。`historyQuery` 移入歷史查詢的 try |
+-| `gameLinkStatus` | 新增 `ProbeError`（帶明確 `reason`），不再以訊息字串猜原因。`too_large`、`parse`、`network`、`timeout` 各自標示；上游 `Location` 無法解析視為 `redirect`；其他未預期例外標為 `internal` 並以 error 等級記錄 |
+-| `gameLinks` | 回應新增 `reason`（API 擴充，向下相容，只在使用備援時出現），見 `game-entries.md` |
+-| `game-links.js` 前端 | `serverText` 補 `network`、`too_large`、`parse`、`internal` 文字（zh／en）。已存設定損毀、形狀不符或內容無效時，記錄原因並顯示 `settingsDiscarded`；儲存空間不可用只記錄，不打擾使用者（儲存時本來就會顯示 `saveFailed`） |
+-| `client.user.js` | 讀取模式失敗與無法解析的 `io()` 網址改為 `console.debug` 並補註解，行為不變（退回原版直連／不攔截） |
+-| 日誌規範 | 新增 `src/_log.js`（`logIssue`），全部伺服器端日誌共用，見下節 |
+-| 測試 | 新增 `tests/error-paths.test.mjs`，並擴充 `game-links`、`relay` 測試：逾時、網路失敗、上游 5xx、非 HTML、過大、解析失敗、無連結、損毀備份、快取丟錯、損毀設定、`internal` 路徑，以及日誌不含 token／帳號／Origin |
+-
+-## 日誌規範
+-
+-- 格式：`[scope] event`，第二個參數為單層物件。scope 為 `monitor`、`game-links`、`game-link-status`、`relay`。
+-- 欄位：`reason`（分類後的原因）、`errorName`、`errorMessage`（截斷至 200 字）；有 `cause` 時加 `causeName`／`causeMessage`；`error` 等級另含 `stack`。
+-- 等級：預期內的上游問題（逾時、HTTP 錯誤、格式不符）用 `warn`；`internal`（Relay 自身程式錯誤）用 `error`。
+-- 不得輸出：token、帳號 ID、script 名稱、訪客 Origin、上游原始回應。`gameLinkStatus` 記錄的 `url` 已通過 `canProbe`（僅核准網域，無 query 與帳密）。
+-- 瀏覽器端（`game-links.js`、`monitor.js`、`client.user.js`）使用 `[Relay]`／`[monitor]`／`[BC Relay Test]` 前綴，不經過 `_log.js`。
+-
+-## 待辦
+-
+-1. **確認 Cloudflare 日誌已啟用。** 儲存庫內沒有 `wrangler` 設定，Pages 專案的 observability／日誌保留需在 Cloudflare 管理台確認；未啟用時上述日誌看不到。這項無法在程式碼中處理。
+-2. **`/api/game-links` 的 `reason` 目前只供診斷。** 頁面狀態列沒有顯示原因；若要顯示，需要另外設計文案。
+-
+-## 審查後判定為合理、不需修改
+-
+-- `navigationURL`、`refreshTarget`、`officialOrigin`、`canProbe`、`resolveLocation`：用 `try/catch` 做網址驗證，回傳 `null`／`false`，語意明確。
+-- `boundedText` 的 `reader.cancel().catch(() => {})`：清理動作，失敗無意義。
+-- `site-i18n.js` 與 `monitor.js` 對 `localStorage` 的 `catch`：已有註解，並可正常降級。
+-- `_monitor.js` 的 `try/finally`：只負責清除 `pending`，沒有吞錯。
+diff --git a/docs/error-handling.md b/docs/error-handling.md
+new file mode 100644
+index 0000000..0719abd
+--- /dev/null
++++ b/docs/error-handling.md
+@@ -0,0 +1,40 @@
++# 錯誤處理與日誌規範
++
++範圍：`src/`、`scripts/` 內所有 `try/catch`。審查結論：
++
++- 沒有「catch 後 throw 新 Error 卻遺失 cause」的錯誤包裝。
++- 不使用裸 `catch {}` 吞錯：失敗須記錄，並依原因分類，不把程式 bug、解析失敗、逾時、快取損壞都歸成同一個 `network`／`unavailable`。
++- 對訪客隱藏 Cloudflare 回應內容是刻意的安全設計（`_monitor.js`），原因只寫在伺服器端日誌，不需要更改。
++
++## 失敗原因分類
++
++- `reason` 是分類後的原因；API、日誌與前端文字都依它對應，不以錯誤訊息字串猜測。
++- `_game-links.js` 的 `ProbeError` 帶明確 `reason`；其他未預期例外一律視為 `internal`（Relay 自身程式錯誤）。只有請求真正送出後的傳輸失敗才算 `network`；逾時（無論在連線或讀取本文時）標為 `timeout`。
++- 各 API 的 `reason` 清單見 [入口設計](game-entries.md)（`/api/game-links`、`/api/game-link-status`）；監看頁的顯示文字見 `src/monitor/monitor.js` 的 `reasons`。
++- `_monitor.js` 以 `load()` 包住查詢，外層 `.catch` 記錄 error 並回傳 `unavailable`／`internal`（同樣快取 5 分鐘）；`pending` 不會留下 rejected promise，不會出現未處理的 500。
++- `game-links.js`（前端）只在 `error.message` 是自家驗證用的 i18n key（`tooMany`、`invalidURL`、`invalidVersion`）時顯示該訊息，其餘例外記錄後顯示 `unexpectedError`。已存設定損毀、形狀不符或內容無效時記錄原因並顯示 `settingsDiscarded`；儲存空間不可用只記錄，不打擾使用者（儲存時本來就會顯示 `saveFailed`）。
++- `client.user.js`：讀取模式失敗與無法解析的 `io()` 網址以 `console.debug` 記錄，行為不變（退回原版直連／不攔截）。
++
++## 日誌規範
++
++- 格式：`[scope] event`，第二個參數為單層物件。scope 為 `monitor`、`game-links`、`game-link-status`、`relay`；伺服器端日誌一律經 `src/_log.js` 的 `logIssue`。
++- 欄位：`reason`（分類後的原因）、`errorName`、`errorMessage`（截斷至 200 字）；有 `cause` 時加 `causeName`／`causeMessage`；`error` 等級另含 `stack`。
++- 等級：預期內的上游問題（逾時、HTTP 錯誤、格式不符）用 `warn`；`internal`（Relay 自身程式錯誤）用 `error`。
++- 不得輸出：token、帳號 ID、script 名稱、訪客 Origin、上游原始回應。`gameLinkStatus` 記錄的 `url` 已通過 `canProbe`（僅核准網域，無 query 與帳密）。
++- 瀏覽器端（`game-links.js`、`monitor.js`、`client.user.js`）使用 `[Relay]`／`[monitor]`／`[BC Relay Test]` 前綴，不經過 `_log.js`。
++
++## 測試
++
++`tests/error-paths.test.mjs`（並搭配 `game-links`、`relay` 測試）涵蓋逾時、網路失敗、上游 5xx、非 HTML、過大、解析失敗、無連結、損毀備份、快取丟錯、損毀設定與 `internal` 路徑，並驗證日誌不含 token、帳號與 Origin。
++
++## 待辦
++
++1. **確認 Cloudflare 日誌已啟用。** 儲存庫內沒有 `wrangler` 設定，Pages 專案的 observability／日誌保留需在 Cloudflare 管理台確認；未啟用時上述日誌看不到。這項無法在程式碼中處理。
++2. **`/api/game-links` 的 `reason` 目前只供診斷。** 頁面狀態列沒有顯示原因；若要顯示，需要另外設計文案。
++
++## 審查後判定為合理、不需修改
++
++- `navigationURL`、`refreshTarget`、`officialOrigin`、`canProbe`、`resolveLocation`：用 `try/catch` 做網址驗證，回傳 `null`／`false`，語意明確。
++- `boundedText` 的 `reader.cancel().catch(() => {})`：清理動作，失敗無意義。
++- `site-i18n.js` 與 `monitor.js` 對 `localStorage` 的 `catch`：已有註解，並可正常降級。
++- `_monitor.js` 的 `try/finally`：只負責清除 `pending`，沒有吞錯。
+diff --git a/docs/game-entries.md b/docs/game-entries.md
+index 9afa58e..df6293e 100644
+--- a/docs/game-entries.md
++++ b/docs/game-entries.md
+@@ -4,7 +4,7 @@
+ 
+ `https://www.bondageprojects.com/club_game/` 是主要來源，也是首頁永遠保留的連結。Worker 解析 `href` 或字面值 `window.location` 指派，只保留 HTTPS 遊戲版本路徑，不執行遠端腳本，也不依賴 `style` 或 class。
+ 
+-2026-09-26 實測：官方入口列出 R132；America 根頁的 meta refresh 仍指向 R114，Europe A 根頁 404、Europe B 與 Asia 根頁是歡迎頁，Asia `/club/` 亦為 404。不能將根網址當作保證追蹤最新版的固定入口。這只是當次觀察，未確認官方內部發布流程。
++2026-09-26 實測（歷史觀測，之後可能已變動）：官方入口列出 R132；America 根頁的 meta refresh 仍指向 R114，Europe A 根頁 404、Europe B 與 Asia 根頁是歡迎頁，Asia `/club/` 亦為 404。不能將根網址當作保證追蹤最新版的固定入口。這只是當次觀察，未確認官方內部發布流程。
+ 
+ 同日補充實測：四個 **R131 遊戲入口**都回傳 HTTP 200 的舊版提示頁，再用 `meta http-equiv="refresh"` 指向 R132。Europe 的 `../../R132/BondageClub/` 與 Asia 的 `../R132/` 必須依當前頁 URL 解析。`fetch` 的 HTTP 導向功能不會處理這種 HTML 導向；本專案使用 HTMLRewriter 讀取，不執行頁面腳本，也不必等待 refresh 的兩秒延遲。
+ 
+@@ -31,6 +31,7 @@
+ ## 入口狀態
+ 
+ - `/api/game-link-status?url=...`：Worker 以 GET 取得 HTML，檢查標題 `Bondage Club` 與 `Scripts/Common.js`。HTTP 與 meta refresh 導向共用最多五跳限制，攔截循環、多重 refresh 與未核准的目標。只有最後的遊戲頁才算成功；結果含實際目的地、URL 版號與導向紀錄。每個入口結果快取 60 秒，總逾時 8 秒、每頁內容上限 512 KiB。HTTP 404／410 顯示頁面不存在；403、其他錯誤、逾時、非遊戲頁與無法確認的導向顯示未確認。
++  - 網址不在檢查白名單內時，直接回應 HTTP 400 與 `reason: unsupported`，不發出上游請求。
+   - 未確認時結果帶 `reason`：`http`（含 `httpStatus`）、`not-game`、`redirect`（含無法解析的 `Location`）、`timeout`、`network`（連線或讀取本文失敗）、`too_large`（超過 512 KiB）、`parse`（HTML 解析失敗）、`internal`（Relay 自身錯誤，伺服器日誌為 error 等級）。
+ - `/api/game-links`：官方清單取得失敗時回傳備援清單，並以 `reason` 說明原因（`http`、`not_html`、`timeout`、`network`、`too_large`、`parse`、`no_links`、`internal`）；`mode` 為 `official` 時沒有此欄位。此欄位只供診斷，頁面不依賴它。
+ - 本機：瀏覽器用 Image 載入入口下的 `Icons/Logo.png`，7 秒逾時。成功表示該小型素材能載入；失敗可能是網路、瀏覽器政策、擴充功能、資源不存在或逾時，不能一概判定網站離線。
+diff --git a/src/index.html b/src/index.html
+index 3d76e99..117c6df 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -83,7 +83,7 @@
+ <h3>狀態、更新與排錯</h3>
+ <p>標題顯示連線中、連線成功或連線失敗；「連線成功」表示 Socket 已連線，不代表帳號已登入或所有遊戲功能正常。介面依瀏覽器語言顯示中文（zh／tw）或英文。</p>
+ <p>面板 JS／CSS 在每次開頁載入最新版。最早攔截 Socket 的核心留在 Loader，透過 Tampermonkey 的更新檢查更新，必要時手動按「檢查更新」。部署站更新不會在遊戲中途熱替換程式。</p>
+-<p>如果連線失敗，可切回 A 比較，檢查 Console 的 [BC Relay Test]，或在 Network → WS 查看 C 模式是否連到部署站且握手回應 101。「中繼設定狀態」頁面可開啟，不等於官方上游正常。停用插件並重載即可恢復原版連線。</p>
++<p>如果連線失敗，可切回 A 比較，檢查 Console 的 [BC Relay Test]，或在 Network → WS 查看 C 模式是否連到部署站且握手回應 101。頁尾「服務資訊」（/api/relay-status）可開啟，不等於官方上游正常。停用插件並重載即可恢復原版連線。</p>
+ <h3>學習用途與服務限制</h3>
+ <p>本專案僅供學習、研究與連線測試，不保證穩定性、可用性、速度或持續提供服務。免費額度用盡、平台限制、維護或上游故障都可能造成限流、中斷或停止服務；維護者不承諾加購額度、恢復期限或補償，亦不對因此造成的使用影響或損失負責。請自行評估使用風險。</p>
+ <p>請只使用自己部署或信任的中繼。安裝頁不要求帳密，程式不記錄登入與聊天內容，但 C 模式的登入及遊戲資料會流經中繼服務。自架者應自行管理平台帳號的額度及費用。</p>
+diff --git a/src/monitor/monitor.md b/src/monitor/monitor.md
+index bb0438e..f69f445 100644
+--- a/src/monitor/monitor.md
++++ b/src/monitor/monitor.md
+@@ -11,7 +11,7 @@
+ | BC Relay | [開啟監看](https://bondageclub-relay.pages.dev/monitor/) | [操作說明](https://bondageclub-relay.pages.dev/monitor/guide.html) | [monitor.md](https://bondageclub-relay.pages.dev/monitor/monitor.md) |
+ | BC Lite | [開啟監看](https://bondageclub-lite.pages.dev/monitor/) | [操作說明](https://bondageclub-lite.pages.dev/monitor/guide.html) | [monitor.md](https://bondageclub-lite.pages.dev/monitor/monitor.md) |
+ 
+-`/monitor` 會轉向 `/monitor/`，不需要先開首頁。Markdown 原文放在 `src/monitor/monitor.md`，隨監看頁在組建時複製，不需另外維護；瀏覽器可能顯示原文或下載，閱讀排版請使用網頁版操作說明。上述新增路徑須在本次變更部署成功後才會生效。
++`/monitor` 會轉向 `/monitor/`，不需要先開首頁。Markdown 原文放在 `src/monitor/monitor.md`，隨監看頁在組建時複製，不需另外維護；瀏覽器可能顯示原文或下載，閱讀排版請使用網頁版操作說明。
+ 
+ 監看頁可公開訪問，但只有設定好下方 Cloudflare 環境變數後才會有統計資料；未啟用不代表請求量為零。若自行部署，將網址換成自己的網域即可，統計仍只查詢該部署設定的專案。
+ 
+@@ -23,7 +23,7 @@
+ 
+ 不公開 Token、帳號 ID、內部 scriptName、IP、訪客、聊天或原始錯誤。只按伺服器設定的專案查詢；訪客不能改帳號、時段或 GraphQL。
+ 
+-數據可能延遲或抽樣，不是即時壓力、帳單、在線人數或遊戲可用性。CPU 百分位數不能加總成 CPU 總量；Worker 執行錯誤不等於 HTTP 4xx／5xx。無資料顯示未知，不以 0 代替。帳號共享的免费額度不能用單站請求推算，因此不顯示剩餘百分比。
++數據可能延遲或抽樣，不是即時壓力、帳單、在線人數或遊戲可用性。CPU 百分位數不能加總成 CPU 總量；Worker 執行錯誤不等於 HTTP 4xx／5xx。無資料顯示未知，不以 0 代替。帳號共享的免費額度不能用單站請求推算，因此不顯示剩餘百分比。
+ 
+ ## Cloudflare 設定（兩個專案各做一次）
+ 
+@@ -52,7 +52,7 @@ Pages 的內部 Worker 名稱不一定等於網站名稱，**不要猜**。
+ - 查詢節點若是 `pagesFunctionsInvocationsAdaptiveGroups`，維持預設；若是 `workersInvocationsAdaptive`，設定 MONITOR_DATASET。
+ - 只複製上述名稱，不分享 Authorization、Cookie、整份 HAR 或帳號資料。
+ 
+-如介面找不到，先不要亂填；可依官方 [Pages API](https://developers.cloudflare.com/api/resources/pages/) 的 Get project 結果查看 `production_script_name`。此方法需另有 Pages 唯讀權限；一般使用管理頁查詢即可，無需扩大監看 Token 權限。
++如介面找不到，先不要亂填；可依官方 [Pages API](https://developers.cloudflare.com/api/resources/pages/) 的 Get project 結果查看 `production_script_name`。此方法需另有 Pages 唯讀權限；一般使用管理頁查詢即可，無需擴大監看 Token 權限。
+ 
+ ### 畫面顯示「監看尚未啟用」
+ 
+@@ -69,7 +69,7 @@ Pages 的內部 Worker 名稱不一定等於網站名稱，**不要猜**。
+ - 未回傳資料：檢查 scriptName／正式環境／資料集及時段；不要當作零流量。
+ - 無法取得統計：檢查 Token 是否過期、Account Analytics Read 權限與帳號範圍、Cloudflare GraphQL 是否支援該資料集。公開 API 故意不回傳原始錯誤。
+ 
+-尚未取得此帳號的 Token，所以本次只能驗證建置及模擬 API 回應；**真實資料集與 scriptName 必須完成設定後對照 Cloudflare 驗證**。
++**真實資料集與 scriptName 必須在設定完成後對照 Cloudflare 管理台驗證**；倉庫內的測試只涵蓋建置與模擬 API 回應。
+ 
+ ## 快取及維護
+ 
+@@ -89,6 +89,7 @@ Configure a read-only Account Analytics token and the four MONITOR_* values abov
+ 
+ Data may be delayed/sampled and is not billing, remaining shared quota or game health. CPU percentiles are not CPU totals. Missing data is unknown, not zero. The UI refreshes every five minutes; backend results and failures are cached, but caching is not a global rate limit. Only use the specific account and read-only permission; never put the token in frontend code or the repository.
+ 
++Weekly/monthly cards show requests per day over the previous 7/30 complete UTC days, including inactive and pre-deployment dates. History is split into windows of at most seven days and fetched independently; unavailable history never blocks the 24-hour metrics. Invocation errors are distinct from HTTP errors and game connectivity. Raw logs remain in Cloudflare.
+ 
+ ## 移植到其他專案
+ 
+@@ -110,8 +111,6 @@ Data may be delayed/sampled and is not billing, remaining shared quota or game h
+ - CPU P50/P99 是單次執行的微秒百分位數，不是總 CPU 或網路延遲。
+ - 公開頁保留查詢失敗分類與執行錯誤總數；詳細 exception/stack 請在 Cloudflare 管理台查看，不會公開憑證或原始日誌。
+ 
+-Weekly/monthly cards show requests per day over the previous 7/30 complete UTC days, including inactive and pre-deployment dates. History is split into windows of at most seven days and fetched independently; unavailable history never blocks the 24-hour metrics. Invocation errors are distinct from HTTP errors and game connectivity. Raw logs remain in Cloudflare.
+-
+ ## 分頁與 UI 參考
+ 
+ - 總覽：今日、24 小時請求、執行錯誤與錯誤率，以及請求趨勢。
+-- 
+2.43.0
+
+
+From 976fbceb374c37059e043202296aac04afdf7d11 Mon Sep 17 00:00:00 2001
+From: dev <dev@example.invalid>
+Date: Thu, 10 Dec 2026 03:48:39 +0000
+Subject: [PATCH 2/2] =?UTF-8?q?chore(security):=20=E4=BD=8E=E9=A2=A8?=
+ =?UTF-8?q?=E9=9A=AA=E5=8A=A0=E5=9B=BA=20=E2=80=94=20nosniff=EF=BC=8FX-Fra?=
+ =?UTF-8?q?me-Options=EF=BC=8F.gitignore?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- worker：/install.user.js 回應加上 X-Content-Type-Options: nosniff（Worker 回應不會套用 _headers）
+- build：_headers 加上 X-Frame-Options: DENY，避免入口頁與監看頁被嵌入 iframe
+- .gitignore：排除 .env*、.dev.vars*，避免本機監看 Token 誤提交
+- tests：補 install.user.js nosniff 斷言
+---
+ .gitignore              | 4 ++++
+ scripts/build-relay.mjs | 2 +-
+ src/worker.js           | 2 +-
+ tests/relay.test.mjs    | 1 +
+ 4 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/.gitignore b/.gitignore
+index 38fcb68..a3ecd12 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -5,3 +5,7 @@ upstream/
+ .cache/
+ .wrangler/
+ *.log
++.env
++.env.*
++.dev.vars
++.dev.vars.*
+diff --git a/scripts/build-relay.mjs b/scripts/build-relay.mjs
+index 5ee4463..65c6a6b 100644
+--- a/scripts/build-relay.mjs
++++ b/scripts/build-relay.mjs
+@@ -7,7 +7,7 @@ await copyFile(path.join(root,'src/worker.js'),path.join(out,'_worker.js'));
+ await copyFile(path.join(root,'src/client.user.js'),path.join(out,'client-template.txt'));
+ for (const file of ['_log.js','_monitor.js','_game-links.js','game-config.js','game-links.js','site-i18n.js','runtime.js','panel.css','index.html','site.css','icon.webp']) await copyFile(path.join(root,'src',file),path.join(out,file));
+ await writeFile(path.join(out,'_routes.json'),JSON.stringify({version:1,include:['/api/monitor','/api/game-links','/api/game-link-status','/socket.io/*','/api/relay-status','/install.user.js'],exclude:[]}));
+-await writeFile(path.join(out,'_headers'),'/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
++await writeFile(path.join(out,'_headers'),'/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n');
+ console.log('Built dist-relay: official-page test only; no upstream download or CDN required.');
+ await cp(path.join(root,'src/monitor'),path.join(out,'monitor'),{recursive:true});
+ 
+diff --git a/src/worker.js b/src/worker.js
+index 5082b96..9fa50f0 100644
+--- a/src/worker.js
++++ b/src/worker.js
+@@ -18,7 +18,7 @@ export default {
+     if (url.pathname === '/install.user.js' && request.method === 'GET') {
+       const source = await env.ASSETS.fetch(new Request(new URL('/client-template.txt', url)));
+       if (!source.ok) return new Response('Installer missing', {status:503});
+-      return new Response((await source.text()).replace('"__RELAY_ORIGIN__"', JSON.stringify(url.origin)).replaceAll('__INSTALL_URL__', `${url.origin}/install.user.js`), {headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'}});
++      return new Response((await source.text()).replace('"__RELAY_ORIGIN__"', JSON.stringify(url.origin)).replaceAll('__INSTALL_URL__', `${url.origin}/install.user.js`), {headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+     }
+     if (url.pathname === '/api/relay-status') return Response.json({service:'bc-official-relay-test',version:1,paths:Object.keys(servers)},{headers:{'Cache-Control':'no-store'}});
+     if (!url.pathname.startsWith('/socket.io/')) return env.ASSETS.fetch(request);
+diff --git a/tests/relay.test.mjs b/tests/relay.test.mjs
+index fca8fc4..0badc0c 100644
+--- a/tests/relay.test.mjs
++++ b/tests/relay.test.mjs
+@@ -83,6 +83,7 @@ test('installer sets update URLs and relay rejects arbitrary upstreams',async()=
+   const installed=await res.text();assert.ok(!installed.includes('__INSTALL_URL__'));assert.ok(!installed.includes('__RELAY_ORIGIN__'));
+   assert.match(installed,/@updateURL\s+https:\/\/my-relay.pages.dev\/install.user.js/);
+   assert.equal(res.headers.get('Cache-Control'),'no-store');
++  assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');
+   assert.equal((await worker.fetch(new Request('https://my-relay.pages.dev/socket.io/prod/',{headers:{Upgrade:'websocket',Origin:'https://evil.example'}}),env)).status,403);
+   assert.equal((await worker.fetch(new Request('https://my-relay.pages.dev/socket.io/other/'),env)).status,404);
+ });
+-- 
+2.43.0
+

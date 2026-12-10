@@ -83,6 +83,7 @@ test('installer sets update URLs and relay rejects arbitrary upstreams',async()=
   const installed=await res.text();assert.ok(!installed.includes('__INSTALL_URL__'));assert.ok(!installed.includes('__RELAY_ORIGIN__'));
   assert.match(installed,/@updateURL\s+https:\/\/my-relay.pages.dev\/install.user.js/);
   assert.equal(res.headers.get('Cache-Control'),'no-store');
+  assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');
   assert.equal((await worker.fetch(new Request('https://my-relay.pages.dev/socket.io/prod/',{headers:{Upgrade:'websocket',Origin:'https://evil.example'}}),env)).status,403);
   assert.equal((await worker.fetch(new Request('https://my-relay.pages.dev/socket.io/other/'),env)).status,404);
 });

@@ -34,9 +34,9 @@
 
 **只支援 Tampermonkey 方式作為中繼安裝。** 書籤與控制台注入通常晚於官方 Socket 初始化，不能可靠接管連線，因此不提供這兩種載入方式。
 
-## 安裝與開發
+## 開發與部署
 
-從部署站 `/install.user.js` 安裝或更新，不能直接安裝倉庫模板。遠端面板每次開頁載入最新版；早期連線核心由 Tampermonkey 更新檢查處理。
+需要 Node.js 22.13 以上（CI 與 Cloudflare 使用 24）。
 
 ```sh
 npm ci
@@ -47,8 +47,9 @@ Cloudflare：組建 `npm test && npm run build:relay`，輸出 `dist-relay`，NO
 
 - [部署、安裝與排錯](docs/connection-test.md)
 - [架構與遊戲更新維護](docs/architecture.md)
+- [錯誤處理與日誌規範](docs/error-handling.md)
 
-不需要官方來源 SHA、R2 或素材 CDN。GitHub CI 執行測試與組建，Dependabot 每月檢查 Actions，不自動合併。
+不需要官方來源 SHA、R2 或素材 CDN。GitHub CI 在 main 推送與 PR 執行測試與組建；Dependabot 每週檢查 npm 開發依賴與 GitHub Actions，不自動合併。
 
 ## 使用聲明
 

@@ -1,10 +1,10 @@
-# 官方頁面連線比較測試
+# 部署與連線比較測試
 
-本次測試不需要 R2、素材 CDN 或完整鏡像。官方頁面照常載入素材；只有 C 模式的遊戲 Socket 經過新 Relay 站。Lite 不變。
+此流程在官方頁面比較 A／B／C 三種連線模式。官方頁面照常載入素材，只有 C 模式的遊戲 Socket 經過 Relay 站；不需要 R2、素材 CDN 或完整鏡像。Lite 不受影響。
 
-## 1. 提交與推送
+## 1. 推送到 GitHub
 
-GitHub Desktop 選 BondageClub-Relay，確認沒有 upstream/.cache/dist/dist-relay。填寫提交說明，Commit，再 Push origin。沒有代你推送。
+將變更推送到 GitHub 的 BondageClub-Relay 倉庫。確認提交內容不含 `node_modules/`、`dist-relay/`、`.cache/`、`upstream/`（`.gitignore` 已排除）。
 
 ## 2. 建立 Cloudflare Pages
 
@@ -13,31 +13,21 @@ Workers & Pages → 建立 Pages → 連接 GitHub → BondageClub-Relay。
 | 設定 | 值 |
 | --- | --- |
 | Framework preset | None |
-| Production branch | 你推送的分支 |
+| Production branch | 正式環境分支（通常為 `main`） |
 | Build command | `npm test && npm run build:relay` |
 | Output directory | `dist-relay` |
 | Root directory | 留空 |
 | NODE_VERSION | 24 |
 
-npm run build 與 npm run build:relay 都產生 dist-relay。插件依官方頁面原本要連的伺服器，分流到固定的 prod/test 上游，不更改官方 GameVersion。
+`npm run build` 與 `npm run build:relay` 都產生 `dist-relay`。插件依官方頁面原本要連的伺服器，分流到固定的 prod／test 上游，不更改官方 GameVersion。
 
-部署完成後打開配發的 pages.dev 網址。點「中繼設定狀態」應看到 bc-official-relay-test；這只證明 Worker 可執行，不代表上游 Socket 已驗證成功。
+部署完成後打開配發的 pages.dev 網址。開啟頁尾「服務資訊」（`/api/relay-status`）應看到 `bc-official-relay-test`；這只證明 Worker 可執行，不代表上游 Socket 已驗證成功。
 
-## 3. 使用 Tampermonkey 安裝
+## 3. 安裝插件
 
-1. 前往 [Tampermonkey 官方網站](https://www.tampermonkey.net/)，選擇自己的瀏覽器，從對應的官方擴充功能商店安裝。
-2. 確認 Tampermonkey 已啟用，並允許它在官方 BC 遊戲網站執行。若管理器提示需要「允許使用者指令碼」等權限，依提示完成設定。
-3. 開啟 [BC Relay 安裝頁](https://bondageclub-relay.pages.dev/)，按「安裝／更新 Loader」；也可直接開啟 [install.user.js](https://bondageclub-relay.pages.dev/install.user.js)。在 Tampermonkey 確認安裝。
-4. 在 Tampermonkey 管理面板確認 **BC Relay Connection Test** 已啟用，且只保留一份。不要直接複製倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。
-5. 重新整理或重新開啟官方遊戲頁，點右下角氣球，選 **C · Cloudflare 中繼**，按「套用」並確認重新載入，再登入遊戲。預設 A 是原版直連。
+依 [README 的 Tampermonkey 安裝步驟](../README.md#使用-tampermonkey-安裝)，從部署站的 `/install.user.js` 安裝；自架者使用自己的 Relay 站網址。不要使用倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。
 
-登入後氣球與輪詢會移除，需要重新設定時重新整理頁面。若沒有氣球，先檢查插件是否啟用、網站權限與其他連線插件衝突。
-
-**更新：**面板 JS／CSS 在重新開頁時載入；Loader 核心由 Tampermonkey 檢查更新，也可再次開啟上方安裝連結確認更新。自架者請使用自己的 Relay 站安裝連結。
-
-**只支援 Tampermonkey 方式作為中繼安裝。** 書籤與控制台注入通常晚於官方 Socket 初始化，不能可靠接管連線，因此不提供這兩種載入方式。
-
-## 4. 測試顺序
+## 4. 測試順序
 
 先停用其他會修改連線的插件，其他功能插件也建議暫停。每次只開一個遊戲頁，避免同帳號互踢。
 
@@ -85,15 +75,15 @@ B/C 都改善：可能是 WebSocket-only 有幫助；只有 C 改善：較支持
 
 ## 還原
 
-更新插件也必須從自己部署站的 `/install.user.js` 安裝。倉庫的 `src/client.user.js` 是模板，未包含 Relay 網址；直接複製它不會啟用中繼。0.1.1 在 C 模式會因此中斷遊戲初始化；0.1.2 會先明確提示並停用插件，保留原版連線，需正確重裝後才能測試 C。
+更新插件必須從自己部署站的 `/install.user.js` 安裝。倉庫的 `src/client.user.js` 是模板，未包含 Relay 網址；直接使用時會先明確提示並停用插件、保留原版連線，需正確重裝後才能測試 C。
 
 停用或刪除 BC Relay Connection Test，再重新載入官方頁面，即恢復原版行為。插件不會改寫官方伺服器上的帳號設定。
 
-Origin 限制不是對非瀏覽器程式的認證，任何公開中繼仍可能被濫用；僅供初期小規模測試。沒有自動回退直連，也不會暗中改用正式服。
+Origin 限制不是對非瀏覽器程式的認證，任何公開中繼仍可能被濫用；僅供小規模測試。沒有自動回退直連，也不會暗中改用正式服。
 
 ## Loader 更新與自動化
 
-首次從旧版切換到 0.2.0，請從部署站 `/install.user.js` 安裝一次。之後：
+從 0.2.0 之前的舊版升級時，請從部署站 `/install.user.js` 重新安裝一次。之後：
 
 - `runtime.js`、面板 CSS：每次開頁從部署站載入，Cache-Control: no-store；重新整理才套用，不在遊戲中途熱更新。
 - Loader 的早期 Socket 攔截核心：為避免遠端下載比官方連線慢，仍內建於安裝腳本。修改時需提高 `@version`，Tampermonkey 依自己的更新排程從本站 updateURL／downloadURL 更新；必要時按「檢查更新」，不需手動複製程式。
@@ -115,6 +105,6 @@ GitHub Actions 在 main 推送、PR 與手動觸發時執行測試和建置。De
 
 預設右下角氣球，點擊展開；點面板外任意位置或 Escape 收合。氣球與面板空白／標題區可用滑鼠或觸控拖曳，選單與按鈕維持原本操作。位置只在本次頁面有效，重新整理回右下角；視窗縮小會限制在可見範圍。
 
-LCE 的 src/core/constants.js 將登入 STAGE 設為 100，Relay 使用 101。icon.webp 原圖為 300×100，從 x=0／100／200 的三格各取 100×100，分別代表 A／B／C，直接使用 WebP sprite，不需 Base64。
+面板 z-index 為 101；LCE 的 `src/core/constants.js` 將登入 STAGE 設為 100。icon.webp 原圖為 300×100，從 x=0／100／200 的三格各取 100×100，分別代表 A／B／C，直接使用 WebP sprite（顯示尺寸 44×44），不需 Base64。
 
 連線中顯示旋轉框，成功發光，失敗黃光與驚嘆號。展開顯示未攔截、斷線或連線失敗的引導；Loader 尚未提供握手細節時，不猜測根因，請依 Console／Network 判斷。登入後仍移除 UI、計時器及拖曳事件。

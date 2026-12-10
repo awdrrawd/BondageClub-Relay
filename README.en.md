@@ -34,9 +34,9 @@ The bubble and polling are removed after login. Reload to configure again. If th
 
 **Tampermonkey is the supported relay installation method.** Bookmark and console injection normally occur after official socket initialization and cannot reliably intercept the connection, so those loading methods are not offered.
 
-## Installation and development
+## Development and deployment
 
-Install or update through the deployment's `/install.user.js`, not the repository template. Remote UI refreshes on page load; the early connection core updates through Tampermonkey's update checks.
+Requires Node.js 22.13 or later (CI and Cloudflare use 24).
 
 ```sh
 npm ci
@@ -47,8 +47,9 @@ Cloudflare build: `npm test && npm run build:relay`; output: `dist-relay`; NODE_
 
 - [Deployment and troubleshooting (Chinese)](docs/connection-test.md)
 - [Architecture and game updates (Chinese)](docs/architecture.md)
+- [Error handling and logging conventions (Chinese)](docs/error-handling.md)
 
-No upstream checkout, pinned game SHA, R2 or asset CDN is required. GitHub CI runs tests/build; Dependabot checks Actions monthly without auto-merging.
+No upstream checkout, pinned game SHA, R2 or asset CDN is required. GitHub CI runs tests and the build on pushes to main and on pull requests; Dependabot checks npm dev dependencies and GitHub Actions weekly without auto-merging.
 
 ## Use statement
 

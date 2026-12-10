@@ -5,3 +5,7 @@ upstream/
 .cache/
 .wrangler/
 *.log
+.env
+.env.*
+.dev.vars
+.dev.vars.*

@@ -4,7 +4,7 @@
 
 `https://www.bondageprojects.com/club_game/` 是主要來源，也是首頁永遠保留的連結。Worker 解析 `href` 或字面值 `window.location` 指派，只保留 HTTPS 遊戲版本路徑，不執行遠端腳本，也不依賴 `style` 或 class。
 
-2026-09-26 實測：官方入口列出 R132；America 根頁的 meta refresh 仍指向 R114，Europe A 根頁 404、Europe B 與 Asia 根頁是歡迎頁，Asia `/club/` 亦為 404。不能將根網址當作保證追蹤最新版的固定入口。這只是當次觀察，未確認官方內部發布流程。
+2026-09-26 實測（歷史觀測，之後可能已變動）：官方入口列出 R132；America 根頁的 meta refresh 仍指向 R114，Europe A 根頁 404、Europe B 與 Asia 根頁是歡迎頁，Asia `/club/` 亦為 404。不能將根網址當作保證追蹤最新版的固定入口。這只是當次觀察，未確認官方內部發布流程。
 
 同日補充實測：四個 **R131 遊戲入口**都回傳 HTTP 200 的舊版提示頁，再用 `meta http-equiv="refresh"` 指向 R132。Europe 的 `../../R132/BondageClub/` 與 Asia 的 `../R132/` 必須依當前頁 URL 解析。`fetch` 的 HTTP 導向功能不會處理這種 HTML 導向；本專案使用 HTMLRewriter 讀取，不執行頁面腳本，也不必等待 refresh 的兩秒延遲。
 
@@ -31,6 +31,7 @@
 ## 入口狀態
 
 - `/api/game-link-status?url=...`：Worker 以 GET 取得 HTML，檢查標題 `Bondage Club` 與 `Scripts/Common.js`。HTTP 與 meta refresh 導向共用最多五跳限制，攔截循環、多重 refresh 與未核准的目標。只有最後的遊戲頁才算成功；結果含實際目的地、URL 版號與導向紀錄。每個入口結果快取 60 秒，總逾時 8 秒、每頁內容上限 512 KiB。HTTP 404／410 顯示頁面不存在；403、其他錯誤、逾時、非遊戲頁與無法確認的導向顯示未確認。
+  - 網址不在檢查白名單內時，直接回應 HTTP 400 與 `reason: unsupported`，不發出上游請求。
   - 未確認時結果帶 `reason`：`http`（含 `httpStatus`）、`not-game`、`redirect`（含無法解析的 `Location`）、`timeout`、`network`（連線或讀取本文失敗）、`too_large`（超過 512 KiB）、`parse`（HTML 解析失敗）、`internal`（Relay 自身錯誤，伺服器日誌為 error 等級）。
 - `/api/game-links`：官方清單取得失敗時回傳備援清單，並以 `reason` 說明原因（`http`、`not_html`、`timeout`、`network`、`too_large`、`parse`、`no_links`、`internal`）；`mode` 為 `official` 時沒有此欄位。此欄位只供診斷，頁面不依賴它。
 - 本機：瀏覽器用 Image 載入入口下的 `Icons/Logo.png`，7 秒逾時。成功表示該小型素材能載入；失敗可能是網路、瀏覽器政策、擴充功能、資源不存在或逾時，不能一概判定網站離線。
