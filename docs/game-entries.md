@@ -8,7 +8,7 @@
 
 同日補充實測：四個 **R131 遊戲入口**都回傳 HTTP 200 的舊版提示頁，再用 `meta http-equiv="refresh"` 指向 R132。Europe 的 `../../R132/BondageClub/` 與 Asia 的 `../R132/` 必須依當前頁 URL 解析。`fetch` 的 HTTP 導向功能不會處理這種 HTML 導向；本專案使用 HTMLRewriter 讀取，不執行頁面腳本，也不必等待 refresh 的兩秒延遲。
 
-鏡像倉庫的 `Scripts/Game.js` 以 `var GameVersion = "R132"` 宣告程式版號，`index.html` 會載入該腳本；`CHANGELOG.md` 與 `changelog.html` 也列出 R132。這些是該份原始碼的版本資訊，不是所有官方通道都已部署該版的證明，因此不拿倉庫版號直接組合「已上線」網址。
+鏡像倉庫的 `Scripts/Game.js` 以 `var GameVersion = "R135Beta2"` 宣告程式版號，`index.html` 會載入該腳本；`CHANGELOG.md` 與 `changelog.html` 最新只列到 R134，尚無 R135 區段。這些是該份原始碼的版本資訊，不是所有官方通道都已部署該版的證明，因此不拿倉庫版號直接組合「已上線」網址。
 
 ## 備援設定
 
