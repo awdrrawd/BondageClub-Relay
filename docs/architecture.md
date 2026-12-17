@@ -49,7 +49,7 @@ C 模式不只握手：登入與後續遊戲通訊都經 Cloudflare，不會登�
 | Player.MemberNumber、LoginResponse 格式 | 登入後面板隱藏及提示 |
 | CSP 或瀏覽器 userscript 執行限制 | 插件注入與 connect-src 是否允許 Relay |
 
-目前版本路徑接受 R131、R132Beta1 等形式，不需因數字增加而改動。未知上游不會強行當作原有正式服中繼，驗證時需看 WS 實際目的地。
+版本路徑與遊戲自身的 `GameVersionFormat` 一致，接受 R131、R135Beta2、R136Alpha1 等形式（Alpha／Beta 後的數字可省略），不需因數字增加而改動。未知上游不會強行當作原有正式服中繼，驗證時需看 WS 實際目的地。
 
 遊戲更新後確認：C 模式連自己的 pages.dev、握手 101、登入、聊天、換房，以及短暫斷網後重新連線。插件更新須從部署站 /install.user.js 安裝並重載；只更新 Worker 無須重裝插件，既有連線不保證立刻套用新部署。
 

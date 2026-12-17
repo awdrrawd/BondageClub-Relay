@@ -12,12 +12,14 @@ export const fallbackEntries = [
 // Used only for status probes, independently of the loader/relay allowlists.
 export const probeHosts = ['bondageprojects.elementfx.com', 'bondageeurope.com', 'bondage-europe.com', 'bondage-asia.com', 'bondageprojects.com'];
 export const LAST_GOOD_MS = 7 * 24 * 60 * 60 * 1000;
-export const validVersion = value => /^R\d+(?:Beta\d+)?$/.test(value || '');
+// Mirrors the game's GameVersionFormat: R<number>, optionally followed by Alpha or Beta with an optional number.
+const VERSION = String.raw`R\d+(?:(?:Alpha|Beta)\d*)?`;
+export const validVersion = value => new RegExp(`^${VERSION}$`).test(value || '');
 export function gameVersion(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search) return null;
-    const match = /^\/(?:(R\d+(?:Beta\d+)?)\/BondageClub\/|club\/(R\d+(?:Beta\d+)?)\/)(?:index\.html)?$/.exec(url.pathname);
+    const match = new RegExp(`^/(?:(${VERSION})/BondageClub/|club/(${VERSION})/)(?:index\\.html)?$`).exec(url.pathname);
     return match?.[1] || match?.[2] || null;
   } catch { return null; }
 }

@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {Miniflare, convertV4MiniflareOptions} from 'miniflare';
 import {navigationURL, refreshTarget} from '../src/_game-links.js';
-import {canProbe, gameVersion, detectedVersion, resolveEntries, LAST_GOOD_MS} from '../src/game-config.js';
+import {canProbe, validVersion, gameVersion, detectedVersion, resolveEntries, LAST_GOOD_MS} from '../src/game-config.js';
 
 const fixture = `<div style="padding:20px; display:flex;">
   <div class="container" onclick="window.location='https://www.bondageprojects.elementfx.com/R999/BondageClub/';">America<br/>Server</div>
@@ -26,6 +26,12 @@ test('navigation and version templates reject unsafe URLs and do not guess ambig
   for (const url of ['javascript:alert(1)', 'http://example.com/', 'https://user:pass@example.com/']) assert.equal(navigationURL(url, null), null);
   for (const url of ['https://127.0.0.1/club/R132/', 'https://www.bondage-asia.com.evil.example/club/R132/', 'https://www.bondage-asia.com:444/club/R132/', 'https://www.bondage-asia.com/club/R132/?target=1', 'https://www.bondage-asia.com/', 'https://www.bondage-asia.com/R132/']) assert.equal(canProbe(url), false);
   assert.equal(canProbe('https://www.bondage-asia.com/club/R133Beta1/'), true);
+  // Same shapes as the game's GameVersionFormat (R135Beta2 is the current beta).
+  for (const version of ['R135', 'R135Beta2', 'R135Beta', 'R136Alpha1', 'R136Alpha']) assert.equal(validVersion(version), true, version);
+  for (const version of ['', 'R', 'R135Gamma1', 'R135beta1', 'R135Beta1x', 'r135', ' R135']) assert.equal(validVersion(version), false, version);
+  assert.equal(gameVersion('https://www.bondageeurope.com/R136Alpha1/BondageClub/'), 'R136Alpha1');
+  assert.equal(gameVersion('https://www.bondage-asia.com/club/R135Beta/'), 'R135Beta');
+  assert.equal(gameVersion('https://www.bondage-asia.com/club/R135Gamma1/'), null);
   const templates = [{name:'Custom', url:'https://custom.example/club/{version}/'}];
   assert.equal(resolveEntries(templates, null)[0].url, null);
   assert.equal(resolveEntries(templates, 'R200')[0].url, 'https://custom.example/club/R200/');
