@@ -25,7 +25,7 @@
 1. 前往 [Tampermonkey 官方網站](https://www.tampermonkey.net/)，選擇自己的瀏覽器，從對應的官方擴充功能商店安裝。
 2. 確認 Tampermonkey 已啟用，並允許它在官方 BC 遊戲網站執行。若管理器提示需要「允許使用者指令碼」等權限，依提示完成設定。
 3. 開啟 [BC Relay 安裝頁](https://bondageclub-relay.pages.dev/)，按「安裝／更新 Loader」；也可直接開啟 [install.user.js](https://bondageclub-relay.pages.dev/install.user.js)。在 Tampermonkey 確認安裝。
-4. 在 Tampermonkey 管理面板確認 **BC Relay Connection Test** 已啟用，且只保留一份。不要直接複製倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。
+4. 在 Tampermonkey 管理面板確認 **BC Relay Connection Test** 已啟用，且只保留一份。不要直接複製倉庫的 `src/client.user.js`，它是未填入中繼網址的模板。根目錄的 [`loader.user.js`](loader.user.js) 是已填入官方 Relay 網址的版本，與 install.user.js 內容相同，也可用來安裝。
 5. 重新整理或重新開啟官方遊戲頁，點右下角氣球，選 **C · Cloudflare 中繼**，按「套用」並確認重新載入，再登入遊戲。預設 A 是原版直連。
 
 登入後氣球與輪詢會移除，需要重新設定時重新整理頁面。若沒有氣球，先檢查插件是否啟用、網站權限與其他連線插件衝突。

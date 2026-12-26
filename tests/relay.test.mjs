@@ -19,13 +19,17 @@ function harness(mode='relay') {
   return {window,document,ctx,nodes,intervals,events,warnings,timeouts,debugs};
 }
 test('official URL scopes reject lookalikes',()=>{
-  const include=new RegExp(/^\/\/ @include\s+\/(.*)\/$/m.exec(template)[1]);
+  const escape=text=>text.replace(/[.?+^$()|[\]{}\\]/g,'\\$&');
+  const patterns=[...template.matchAll(/^\/\/ @match\s+https:\/\/\*\.([^/\s]+)(\/\S*)/gm)]
+    .map(([,host,path])=>new RegExp('^https://(?:[^/]+\\.)?'+escape(host)+escape(path).replaceAll('*','.*')+'$'));
+  assert.equal(patterns.length,4);
+  const matches=url=>patterns.some(pattern=>pattern.test(url));
   for(const host of ['bondageprojects.elementfx.com','bondageprojects.com','bondage-europe.com','bondageeurope.com','bondage-asia.com']) {
     assert.ok(officialOrigin('https://'+host));
-    assert.ok(include.test('https://'+host+'/R132Beta1/BondageClub/'));
   }
+  for(const url of ['https://www.bondageprojects.elementfx.com/R132Beta1/BondageClub/','https://www.bondage-europe.com/R132/BondageClub/','https://www.bondageeurope.com/R132/BondageClub/','https://www.bondage-asia.com/club/R132/']) { assert.ok(matches(url),url); assert.ok(matches(url.replace('www.','')),url); }
   for(const origin of [null,'http://bondage-europe.com','https://bondage-europe.com.evil.example','https://evilbondage-europe.com']) assert.equal(officialOrigin(origin),false);
-  assert.equal(include.test('https://bondage-europe.com.evil.example/R131/BondageClub/'),false);
+  assert.equal(matches('https://www.bondage-europe.com.evil.example/R131/BondageClub/'),false);
 });
 test('unconfigured template warns without touching io',()=>{
   const h=harness();const io=()=>{};h.window.io=io;

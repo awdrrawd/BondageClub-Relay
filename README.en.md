@@ -25,7 +25,7 @@ See [entry design](docs/game-entries.md) for fallback order, caching and allowli
 1. Visit the [official Tampermonkey website](https://www.tampermonkey.net/), choose your browser and install through its official extension store.
 2. Enable Tampermonkey and allow it to run on the official BC game site. Follow any manager prompts for userscript permissions.
 3. Open the [BC Relay installation page](https://bondageclub-relay.pages.dev/) and select Install / Update Loader, or open [install.user.js](https://bondageclub-relay.pages.dev/install.user.js) directly. Confirm installation in Tampermonkey.
-4. Check that **BC Relay Connection Test** is enabled, with only one copy installed. Do not copy `src/client.user.js` from the repository: it is an unconfigured template.
+4. Check that **BC Relay Connection Test** is enabled, with only one copy installed. Do not copy `src/client.user.js` from the repository: it is an unconfigured template. The root [`loader.user.js`](loader.user.js) is pre-filled with the official Relay address, matches install.user.js and can be installed too.
 5. Reload or reopen the official game page. Click the lower-right bubble, select **C · Cloudflare relay**, press Apply and confirm the reload, then log in. The default A mode connects directly.
 
 The bubble and polling are removed after login. Reload to configure again. If the bubble is missing, check script activation, site permissions and conflicting connection mods.
