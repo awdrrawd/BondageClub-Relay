@@ -1,12 +1,17 @@
 // ==UserScript==
 // @name         BC Relay Connection Test
 // @namespace    https://github.com/awdrrawd/BondageClub-Relay
-// @version      0.2.1
-// @updateURL    __INSTALL_URL__
-// @downloadURL  __INSTALL_URL__
+// @version      0.2.2
 // @description  Compare native, direct WebSocket, and Cloudflare relay on official BC pages.
-// @include      /^https:\/\/(www\.)?(bondage(projects(\.elementfx)?|-(europe|asia))\.com|bondageeurope\.com)\/(club\/)?R[^/]*\/.*$/
 // @icon         https://raw.githubusercontent.com/awdrrawd/liko-Plugin-Repository/main/Images/PCM_ICON.png
+// @supportURL   https://github.com/awdrrawd/BondageClub-Relay/issues
+// @downloadURL  __INSTALL_URL__
+// @updateURL    __INSTALL_URL__
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/
+// @match        https://*.bondage-europe.com/R*/BondageClub/
+// @match        https://*.bondageeurope.com/R*/BondageClub/
+// @match        https://*.bondage-asia.com/club/R*/
+// @exclude      *://*/*changelog.html*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw
